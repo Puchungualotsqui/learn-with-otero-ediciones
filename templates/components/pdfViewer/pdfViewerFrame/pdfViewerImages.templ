@@ -1,0 +1,27 @@
+package pdfViewerFrame
+
+import (
+	"net/url"
+	"strconv"
+)
+
+// PdfViewerFrameImages renders the page-image reader used for students and
+// professors. The actual pages are fetched as JPEGs from the page endpoints so
+// the browser never receives a PDF file.
+templ PdfViewerFrameImages(classId int, assetName string) {
+	<div id="pdf-viewer-frame" class="flex-1 flex flex-col bg-gray-100 relative min-h-0">
+		<div class="flex-1 relative bg-gray-200 min-h-0">
+			<div
+				id="pdf-pages"
+				data-pages-url={ "/" + strconv.Itoa(classId) + "/recursos/pages/" + url.PathEscape(assetName) }
+				data-page-url-base={ "/" + strconv.Itoa(classId) + "/recursos/page/" + url.PathEscape(assetName) + "/" }
+				oncontextmenu="return false;"
+				onselectstart="return false;"
+				ondragstart="return false;"
+				class="absolute inset-0 overflow-auto bg-gray-100 px-4 py-6 custom-scrollbar"
+			>
+				<p class="text-gray-500 italic text-center py-8">Cargando documento...</p>
+			</div>
+		</div>
+	</div>
+}

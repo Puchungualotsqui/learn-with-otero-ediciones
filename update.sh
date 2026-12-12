@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Update an existing deployment. Builds locally, backs up the DB, publishes a new
-# release directory, switches the "current" symlink and rolls back if the health
-# check fails.
+# Update an existing deployment. Builds locally, optionally backs up the DB,
+# publishes a new release directory, switches the "current" symlink and rolls
+# back if the health check fails.
 #
 # Usage:
 #   DEPLOY_HOST=server.example.com DEPLOY_USER=root ./update.sh
@@ -12,6 +12,7 @@ set -euo pipefail
 #   DEPLOY_PORT=22
 #   APP_ARCH=amd64
 #   UPDATE_ENV=1        also replace /etc/otero-platform/.env with the local .env
+#   BACKUP_DB=1         back up the database before updating (opt-in)
 #
 # The old release directories are kept for manual rollback.
 
@@ -52,8 +53,9 @@ mkdir -p bin
 CGO_ENABLED=0 GOOS=linux GOARCH="${APP_ARCH}" \
   go build -trimpath -ldflags="-s -w" -o bin/goplate .
 
-echo "==> Backing up the database"
-ssh -p "${DEPLOY_PORT}" "${TARGET}" "bash -s" <<EOF
+if [ "${BACKUP_DB:-0}" = "1" ]; then
+  echo "==> Backing up the database"
+  ssh -p "${DEPLOY_PORT}" "${TARGET}" "bash -s" <<EOF
 set -euo pipefail
 ${SUDO}mkdir -p ${DATA_DIR}/backups
 if [ -f ${DATA_DIR}/school.sqlite ]; then
@@ -61,8 +63,18 @@ if [ -f ${DATA_DIR}/school.sqlite ]; then
   ${SUDO}chmod 600 ${DATA_DIR}/backups/school-${STAMP}.sqlite
 fi
 EOF
+fi
 
 PREVIOUS="$(ssh -p "${DEPLOY_PORT}" "${TARGET}" "readlink -f ${APP_DIR}/current 2>/dev/null || true")"
+
+echo "==> Ensuring system packages"
+ssh -p "${DEPLOY_PORT}" "${TARGET}" "bash -s" <<EOF
+set -euo pipefail
+if command -v apt-get >/dev/null 2>&1; then
+  ${SUDO}DEBIAN_FRONTEND=noninteractive apt-get update -qq
+  ${SUDO}DEBIAN_FRONTEND=noninteractive apt-get install -y qpdf poppler-utils >/dev/null
+fi
+EOF
 
 echo "==> Uploading release ${STAMP}"
 ssh -p "${DEPLOY_PORT}" "${TARGET}" "rm -rf ${REMOTE_TMP} && mkdir -p ${REMOTE_TMP}"

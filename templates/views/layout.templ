@@ -430,6 +430,68 @@ function userManager() {
 </script>
 
 <script>
+// Page-image reader (students/professors). It is intentionally independent of
+// the PDF.js module above: if PDF.js ever fails to load, reading still works.
+// The browser only receives rendered page images, lazy-loaded so the server
+// renders only what the reader actually scrolls to.
+(function () {
+  async function initImageViewer(container) {
+    if (!container || container.dataset.viewerReady === "1") return;
+    container.dataset.viewerReady = "1";
+
+    const pagesUrl = container.getAttribute("data-pages-url");
+    const base = container.getAttribute("data-page-url-base");
+    if (!pagesUrl || !base) return;
+
+    container.innerHTML = '<p class="text-gray-500 italic text-center py-8">Cargando documento...</p>';
+    try {
+      const res = await fetch(pagesUrl, { headers: { Accept: "application/json" } });
+      if (!res.ok) throw new Error("pages " + res.status);
+      const data = await res.json();
+      const pages = Number(data.pages) || 0;
+      if (pages <= 0) {
+        container.innerHTML = '<p class="text-gray-500 italic text-center py-8">Documento sin páginas.</p>';
+        return;
+      }
+      container.innerHTML = "";
+      for (let i = 1; i <= pages; i++) {
+        const img = document.createElement("img");
+        img.loading = "lazy";
+        img.decoding = "async";
+        img.draggable = false;
+        img.alt = "Página " + i;
+        img.src = base + i;
+        img.className = "block mx-auto mb-4 max-w-full h-auto shadow-sm bg-white";
+        container.appendChild(img);
+      }
+    } catch (err) {
+      console.error("Image viewer failed:", err);
+      container.innerHTML = '<p class="text-gray-500 italic text-center py-8">No se pudo cargar el documento.</p>';
+    }
+  }
+
+  function initAnyImageViewer() {
+    const el = document.querySelector("[data-pages-url]");
+    if (el) initImageViewer(el);
+  }
+
+  document.addEventListener("DOMContentLoaded", initAnyImageViewer);
+  document.body.addEventListener("htmx:afterSwap", initAnyImageViewer);
+  if (document.readyState !== "loading") initAnyImageViewer();
+
+  // Deterrents (not hard limits): while a book is open, block the browser's
+  // save/print shortcuts. The rendered pages are images, not a document.
+  document.addEventListener("keydown", (event) => {
+    if (!document.getElementById("pdf-pages")) return;
+    const key = event.key.toLowerCase();
+    if ((event.ctrlKey || event.metaKey) && (key === "s" || key === "p")) {
+      event.preventDefault();
+    }
+  });
+})();
+</script>
+
+<script>
 function subjectManager() {
   return {
     subjects: [],

@@ -1,6 +1,8 @@
 package generics
 
 import (
+	"errors"
+	"frontend/database/models"
 	"frontend/database/sqlite"
 	"frontend/internal/render"
 	"frontend/internal/telemetry"
@@ -11,8 +13,9 @@ import (
 	"frontend/templates/components/pdfViewer/pdfViewerFrame"
 	"net/http"
 	"strconv"
-	"time"
 )
+
+var errAssetNotVisible = errors.New("asset not visible")
 
 func HandleAssetsDefault(store *sqlite.Store, w http.ResponseWriter, r *http.Request, classId int, professor bool) {
 	classIdString := strconv.Itoa(classId)
@@ -42,33 +45,35 @@ func HandleAssetsDefault(store *sqlite.Store, w http.ResponseWriter, r *http.Req
 	)
 }
 
-func HandleGetAsset(store *sqlite.Store, storage *storage.B2Storage, w http.ResponseWriter, r *http.Request, classId int, assetName string, professor bool) {
+// resolveVisibleAsset loads a class and an asset, enforcing that the asset is
+// visible to the current role. A non-nil error means the asset must not be shown.
+func resolveVisibleAsset(store *sqlite.Store, classId int, assetName string, professor bool) (*models.Class, *models.Asset, error) {
 	class, err := store.GetClass(classId)
 	if err != nil {
-		http.Error(w, "Class not found", http.StatusNotFound)
-		return
+		return nil, nil, err
 	}
 
 	asset, err := store.GetAsset(class.Subject, class.Grade, assetName)
 	if err != nil {
-		http.Error(w, "Asset not found", http.StatusNotFound)
-		return
+		return nil, nil, err
 	}
 
 	if professor && !asset.ProfessorVisibility {
-		http.Error(w, "Asset not found", http.StatusNotFound)
-		return
+		return nil, nil, errAssetNotVisible
 	}
 	if !professor && !asset.StudentVisibility {
-		http.Error(w, "Asset not found", http.StatusNotFound)
-		return
+		return nil, nil, errAssetNotVisible
 	}
 
-	temporaryLink, err := storage.GetTemporaryLink(r.Context(), asset.OriginalName, 3*time.Minute)
+	return class, asset, nil
+}
+
+// HandleGetAsset returns the page-image viewer for an asset. The browser gets a
+// viewer shell and fetches rendered page images; it never receives the PDF.
+func HandleGetAsset(store *sqlite.Store, w http.ResponseWriter, r *http.Request, classId int, assetName string, professor bool) {
+	class, _, err := resolveVisibleAsset(store, classId, assetName, professor)
 	if err != nil {
-		telemetry.Error(r.Context(), "asset.link_failed", err,
-			"class_id", classId, "asset", assetName)
-		http.Error(w, "Error generating temporary link", http.StatusInternalServerError)
+		http.Error(w, "Asset not found", http.StatusNotFound)
 		return
 	}
 
@@ -78,5 +83,50 @@ func HandleGetAsset(store *sqlite.Store, storage *storage.B2Storage, w http.Resp
 		"grade", class.Grade,
 		"asset", assetName,
 	)
-	pdfViewerFrame.PdfViewerFrame(temporaryLink).Render(r.Context(), w)
+
+	pdfViewerFrame.PdfViewerFrameImages(classId, assetName).Render(r.Context(), w)
+}
+
+// HandleAssetPages reports how many pages an asset has so the viewer can build
+// its lazy-loaded image list.
+func HandleAssetPages(store *sqlite.Store, b2 *storage.B2Storage, w http.ResponseWriter, r *http.Request, classId int, assetName string, professor bool) {
+	_, asset, err := resolveVisibleAsset(store, classId, assetName, professor)
+	if err != nil {
+		http.Error(w, "Asset not found", http.StatusNotFound)
+		return
+	}
+
+	pages, err := getPDFRaster().PageCount(r.Context(), b2, asset.OriginalName)
+	if err != nil {
+		telemetry.Error(r.Context(), "asset.pages_failed", err,
+			"class_id", classId, "asset", assetName)
+		http.Error(w, "No se pudo cargar el documento", http.StatusBadGateway)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write([]byte(`{"pages":` + strconv.Itoa(pages) + `}`))
+}
+
+// HandleAssetPageImage renders a single PDF page to JPEG and serves it. Pages
+// are rendered on demand and cached so a small host only pays for pages viewed.
+func HandleAssetPageImage(store *sqlite.Store, b2 *storage.B2Storage, w http.ResponseWriter, r *http.Request, classId int, assetName string, page int, professor bool) {
+	_, asset, err := resolveVisibleAsset(store, classId, assetName, professor)
+	if err != nil {
+		http.Error(w, "Asset not found", http.StatusNotFound)
+		return
+	}
+
+	image, err := getPDFRaster().RenderPageJPEG(r.Context(), b2, asset.OriginalName, page)
+	if err != nil {
+		telemetry.Error(r.Context(), "asset.page_render_failed", err,
+			"class_id", classId, "asset", assetName, "page", page)
+		http.Error(w, "Página no disponible", http.StatusNotFound)
+		return
+	}
+
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	_, _ = w.Write(image)
 }

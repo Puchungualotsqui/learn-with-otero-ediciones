@@ -13,12 +13,14 @@ assignments, submissions, resources, and users.
 - PDF.js 6.5.438, HTMX, Alpine and flatpickr vendored under `static/vendor/`
 - Backblaze B2 for assignment/submission files and private learning resources
 - `qpdf` for PDF watermarking
+- `poppler-utils` (`pdftoppm`) to rasterize resource pages on demand so the
+  browser never receives a PDF file
 - Structured JSON telemetry via `log/slog`
 
 ## Requirements
 
 - Go 1.26 or newer
-- `qpdf` on the machine that runs the server
+- `qpdf` and `poppler-utils` on the machine that runs the server
 - `templ` CLI for template development: `go install github.com/a-h/templ/cmd/templ@v0.3.1118`
 - The standalone Tailwind binary at `static/css/tailwindcss` (or any Tailwind v4 CLI)
 

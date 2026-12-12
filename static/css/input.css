@@ -137,3 +137,19 @@
         cursor: pointer;
     }
 }
+
+@layer base {
+    /* Anti-piracy hardening for the PDF reader: render pages are not draggable,
+       selectable or printable from the page. Content is still fully viewable. */
+    #pdf-pages canvas,
+    #pdf-pages img {
+        -webkit-user-drag: none;
+        user-select: none;
+    }
+
+    @media print {
+        #pdf-pages {
+            display: none !important;
+        }
+    }
+}

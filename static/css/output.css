@@ -5746,6 +5746,9 @@
   .h-\[calc\(100vh-5rem\)\] {
     height: calc(100vh - 5rem);
   }
+  .h-auto {
+    height: auto;
+  }
   .h-full {
     height: 100%;
   }
@@ -5905,6 +5908,9 @@
   }
   .max-w-5xl {
     max-width: var(--container-5xl);
+  }
+  .max-w-full {
+    max-width: 100%;
   }
   .max-w-md {
     max-width: var(--container-md);
@@ -8578,6 +8584,15 @@
     -webkit-appearance: checkbox !important;
     accent-color: #dc2626;
     cursor: pointer;
+  }
+  #pdf-pages canvas, #pdf-pages img {
+    -webkit-user-drag: none;
+    user-select: none;
+  }
+  @media print {
+    #pdf-pages {
+      display: none !important;
+    }
   }
   :where(:root),:root:has(input.theme-controller[value=light]:checked),[data-theme=light] {
     color-scheme: light;

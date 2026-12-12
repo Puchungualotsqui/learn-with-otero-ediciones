@@ -92,6 +92,8 @@ func New(store *sqlite.Store, b2 *storage.B2Storage, opts Options) http.Handler 
 	protected.HandleFunc("GET /{class}/entregas", r.withClass(r.handleEntregas))
 	protected.HandleFunc("GET /{class}/recursos", r.withClass(r.handleAssets))
 	protected.HandleFunc("GET /{class}/recursos/get-asset/{asset}", r.withClass(r.handleGetAsset))
+	protected.HandleFunc("GET /{class}/recursos/pages/{asset}", r.withClass(r.handleAssetPages))
+	protected.HandleFunc("GET /{class}/recursos/page/{asset}/{page}", r.withClass(r.handleAssetPage))
 
 	protected.HandleFunc("GET /admin", r.requireAdmin(r.handleAdminHome))
 	protected.HandleFunc("GET /admin/user/create", r.requireAdmin(r.handleAdminUserCreateDefault))
@@ -405,7 +407,20 @@ func (r *Router) handleAssets(w http.ResponseWriter, req *http.Request, classID 
 }
 
 func (r *Router) handleGetAsset(w http.ResponseWriter, req *http.Request, classID int, auth *AuthContext) {
-	generics.HandleGetAsset(r.store, r.storage, w, req, classID, req.PathValue("asset"), auth.Professor)
+	generics.HandleGetAsset(r.store, w, req, classID, req.PathValue("asset"), auth.Professor)
+}
+
+func (r *Router) handleAssetPages(w http.ResponseWriter, req *http.Request, classID int, auth *AuthContext) {
+	generics.HandleAssetPages(r.store, r.storage, w, req, classID, req.PathValue("asset"), auth.Professor)
+}
+
+func (r *Router) handleAssetPage(w http.ResponseWriter, req *http.Request, classID int, auth *AuthContext) {
+	page, err := strconv.Atoi(req.PathValue("page"))
+	if err != nil || page < 1 {
+		http.NotFound(w, req)
+		return
+	}
+	generics.HandleAssetPageImage(r.store, r.storage, w, req, classID, req.PathValue("asset"), page, auth.Professor)
 }
 
 func (r *Router) handleAdminHome(w http.ResponseWriter, req *http.Request) {

@@ -359,3 +359,53 @@ func TestStudentCannotGrade(t *testing.T) {
 		t.Fatalf("expected 403, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
+
+// TestAssetViewerNeverExposesStorageURL guards the anti-piracy contract: the
+// browser must only ever receive a same-origin streaming path, never the signed
+// storage URL used to fetch the PDF from B2.
+func TestAssetViewerNeverExposesStorageURL(t *testing.T) {
+	store, app := newTestApp(t)
+
+	if _, err := store.CreateUser("student", "student-pass", "Test", "Student", "student", "School", "1primaria", "s@example.com", "123"); err != nil {
+		t.Fatal(err)
+	}
+	class, err := store.CreateClass("Literature", "Test class", "1primaria", "literatura")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AddUserToClass(class.Id, "student"); err != nil {
+		t.Fatal(err)
+	}
+
+	const storageURL = "https://b2.example.com/file/private-bucket/recursos/literatura/1primaria/abc/book.pdf?Authorization=secret"
+	if _, err := store.DB.Exec(`
+		INSERT INTO assets (subject, grade, name, original_name, url, student_visibility, professor_visibility, hidden)
+		VALUES (?, ?, ?, ?, ?, 1, 0, 0)
+	`, "literatura", "1primaria", "Book", "recursos/literatura/1primaria/abc/book.pdf", storageURL); err != nil {
+		t.Fatal(err)
+	}
+
+	session, err := store.GenerateSession("student")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, requestWithSession(http.MethodGet, "/"+itoa(class.Id)+"/recursos/get-asset/Book", "", session, ""))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	body := rec.Body.String()
+	wantPagesURL := "/" + itoa(class.Id) + "/recursos/pages/Book"
+	wantPageBase := "/" + itoa(class.Id) + "/recursos/page/Book/"
+	if !strings.Contains(body, wantPagesURL) || !strings.Contains(body, wantPageBase) {
+		t.Fatalf("viewer did not point at the page-image endpoints: %s", body)
+	}
+	if strings.Contains(body, "b2.example.com") || strings.Contains(body, "Authorization=") {
+		t.Fatalf("viewer leaked the storage URL: %s", body)
+	}
+	if strings.Contains(body, "/recursos/stream/") {
+		t.Fatalf("viewer still exposes the raw PDF stream endpoint: %s", body)
+	}
+}

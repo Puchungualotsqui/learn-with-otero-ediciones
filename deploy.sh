@@ -13,9 +13,10 @@ set -euo pipefail
 #   FRESH_DB=1                      back up the current DB and start with an empty one
 #   STOP_OLD_DOCKER=1               remove the old "otero-platform" container
 #
-# The script installs qpdf, sqlite3, curl and rsync, creates the service user,
-# installs a systemd unit, copies the binary and static assets, and starts the
-# service on 127.0.0.1:3000. Configure your reverse proxy to point there.
+# The script installs qpdf, poppler-utils, sqlite3, curl and rsync, creates the
+# service user, installs a systemd unit, copies the binary and static assets, and
+# starts the service on 127.0.0.1:3000. Configure your reverse proxy to point
+# there.
 
 APP_NAME="${APP_NAME:-otero-platform}"
 SERVICE_NAME="${SERVICE_NAME:-otero-platform}"
@@ -60,7 +61,7 @@ if ! command -v apt-get >/dev/null 2>&1; then
   exit 1
 fi
 ${SUDO}apt-get update
-${SUDO}DEBIAN_FRONTEND=noninteractive apt-get install -y qpdf sqlite3 curl rsync ca-certificates tzdata
+${SUDO}DEBIAN_FRONTEND=noninteractive apt-get install -y qpdf poppler-utils sqlite3 curl rsync ca-certificates tzdata
 if ! id -u ${APP_USER} >/dev/null 2>&1; then
   ${SUDO}useradd --system --user-group --home-dir ${APP_DIR} --shell /usr/sbin/nologin ${APP_USER}
 fi
