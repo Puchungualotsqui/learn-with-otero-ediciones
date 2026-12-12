@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"errors"
 	"fmt"
 	"frontend/database/sqlite"
 	"frontend/internal/render"
@@ -11,8 +12,11 @@ import (
 	"frontend/templates/components/panelsContent"
 	"frontend/templates/components/pdfViewer/pdfViewerFrame"
 	"net/http"
+	"sync"
 	"time"
 )
+
+var refreshMu sync.Mutex
 
 func HandleAdminAssetManagerDefault(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {
 	fmt.Println("📥 [HandleAdminAssetManagerDefault] Request received")
@@ -50,19 +54,17 @@ func HandleAdminAssetList(store *sqlite.Store, w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	for _, asset := range assets {
-		println("Visibilityprof: ", asset.ProfessorVisibility)
-		println("visibilitystudent: ", asset.StudentVisibility)
-	}
-
 	adminAssetList.AdminAssetList(assets, subject, grade).Render(r.Context(), w)
 }
 
 func HandleAdminAssetManageUpload(store *sqlite.Store, storage *storage.B2Storage, w http.ResponseWriter, r *http.Request) {
-	fmt.Printf("📥 [START] Synchronous Upload request received. Length: %v\n", r.Header.Get("Content-Length"))
-
+	r.Body = http.MaxBytesReader(w, r.Body, 200<<20)
 	if err := r.ParseMultipartForm(150 << 20); err != nil {
-		fmt.Printf("❌ [ERROR] ParseMultipartForm: %v\n", err)
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			http.Error(w, "El archivo es demasiado grande", http.StatusRequestEntityTooLarge)
+			return
+		}
 		http.Error(w, "Error al procesar el formulario", http.StatusBadRequest)
 		return
 	}
@@ -134,7 +136,12 @@ func HandleAdminAssetManageDelete(store *sqlite.Store, storage *storage.B2Storag
 		return
 	}
 
-	HandleAdminAssetList(store, w, r)
+	assets, err := store.ListAssets(subject, grade)
+	if err != nil {
+		http.Error(w, "Error listing assets", http.StatusInternalServerError)
+		return
+	}
+	adminAssetList.AdminAssetList(assets, subject, grade).Render(r.Context(), w)
 }
 
 func HandleAdminAssetManageVisibility(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {
@@ -143,10 +150,12 @@ func HandleAdminAssetManageVisibility(store *sqlite.Store, w http.ResponseWriter
 	grade := r.URL.Query().Get("grade")
 	target := r.URL.Query().Get("target")
 
-	// This is the part that was failing; fetch() will now send "?value=true"
-	isVisible := r.URL.Query().Get("value") == "true"
+	if name == "" || subject == "" || grade == "" || (target != "student" && target != "professor") {
+		http.Error(w, "Missing parameters", http.StatusBadRequest)
+		return
+	}
 
-	fmt.Printf("📥 Visibility Update: Name=%s, Target=%s, Visible=%t\n", name, target, isVisible)
+	isVisible := r.URL.Query().Get("value") == "true"
 
 	err := store.UpdateAssetVisibility(subject, grade, name, target, isVisible)
 	if err != nil {
@@ -193,10 +202,24 @@ func HandleAdminAssetView(store *sqlite.Store, storage *storage.B2Storage, w htt
 }
 
 func HandleAdminAssetRefresh(store *sqlite.Store, storage *storage.B2Storage, w http.ResponseWriter, r *http.Request) {
-	fmt.Println("📥 [HandleAdminAssetRefresh] Request received")
+	if err := verifyAdminPassword(r); err != nil {
+		if errors.Is(err, errAdminPasswordNotConfigured) {
+			http.Error(w, "ADMIN_PASSWORD no configurado", http.StatusInternalServerError)
+			return
+		}
+		http.Error(w, "Contraseña de administrador incorrecta", http.StatusForbidden)
+		return
+	}
 
-	go store.RefreshAssets(storage)
+	if !refreshMu.TryLock() {
+		http.Error(w, "A refresh is already running", http.StatusConflict)
+		return
+	}
 
-	fmt.Printf("Assets refreshed\n")
+	go func() {
+		defer refreshMu.Unlock()
+		store.RefreshAssets(storage)
+	}()
+
 	w.WriteHeader(http.StatusNoContent)
 }

@@ -1,8 +1,8 @@
 package admin
 
 import (
-	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"frontend/database/sqlite"
 	"frontend/internal/render"
@@ -14,7 +14,6 @@ import (
 	"frontend/templates/components/admin/adminClassSearchResults"
 	"frontend/templates/components/admin/adminMessage"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 )
@@ -102,7 +101,7 @@ func HandleAdminClassModifySearch(store *sqlite.Store, w http.ResponseWriter, r 
 		return
 	}
 
-	users, err := store.GetUsersByClassID(classId)
+	users, err := store.GetClassUsers(classId)
 	if err != nil {
 		fmt.Printf("Error getting users: %v\n", err)
 		http.Error(w, "Error getting users", http.StatusNotFound)
@@ -128,9 +127,10 @@ func HandleAdminClassModifySearch(store *sqlite.Store, w http.ResponseWriter, r 
 func HandleAdminClassModifyUpdate(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {
 	fmt.Println("🧾 HandleAdminClassModifyUpdate triggered")
 
-	r.ParseForm()
-	fmt.Printf("🧩 PostForm: %#v\n", r.PostForm)
-	fmt.Println("🔹 Raw user_data:", r.FormValue("user_data"))
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Invalid form", http.StatusBadRequest)
+		return
+	}
 
 	var payload struct {
 		Add  []string `json:"add"`
@@ -141,7 +141,8 @@ func HandleAdminClassModifyUpdate(store *sqlite.Store, w http.ResponseWriter, r 
 	raw := r.FormValue("user_data")
 	if raw != "" {
 		if err := json.Unmarshal([]byte(raw), &payload); err != nil {
-			fmt.Println("❌ Error parsing class_data:", err)
+			http.Error(w, "Invalid user data", http.StatusBadRequest)
+			return
 		}
 	}
 
@@ -214,15 +215,11 @@ func HandleAdminClassModifyDelete(store *sqlite.Store, w http.ResponseWriter, r 
 		return
 	}
 
-	enteredPassword := r.Header.Get("HX-Prompt")
-	expectedPassword := os.Getenv("ADMIN_PASSWORD")
-
-	if expectedPassword == "" {
-		http.Error(w, "ADMIN_PASSWORD no configurado", http.StatusInternalServerError)
-		return
-	}
-
-	if subtle.ConstantTimeCompare([]byte(enteredPassword), []byte(expectedPassword)) != 1 {
+	if err := verifyAdminPassword(r); err != nil {
+		if errors.Is(err, errAdminPasswordNotConfigured) {
+			http.Error(w, "ADMIN_PASSWORD no configurado", http.StatusInternalServerError)
+			return
+		}
 		http.Error(w, "Contraseña de administrador incorrecta", http.StatusForbidden)
 		return
 	}

@@ -17,7 +17,11 @@ func (s *Store) CreateUser(username, plainPassword, firstName, lastName, role, s
 	}
 
 	if strings.TrimSpace(plainPassword) == "" {
-		plainPassword = auth.GenerateRandomPassword(10)
+		generated, err := auth.GenerateRandomPassword(10)
+		if err != nil {
+			return nil, fmt.Errorf("generate password: %w", err)
+		}
+		plainPassword = generated
 	}
 
 	hashed, err := auth.HashPassword(plainPassword)
@@ -151,19 +155,9 @@ func (s *Store) UserExists(username string) (bool, error) {
 	return count > 0, nil
 }
 
-func (s *Store) GetUsersByClassID(classID int) ([]*models.User, error) {
+func (s *Store) GetClassUsers(classID int) ([]*models.ClassUser, error) {
 	rows, err := s.DB.Query(`
-		SELECT
-			u.username,
-			u.password_hashed,
-			u.password_not_hashed,
-			u.first_name,
-			u.last_name,
-			u.school,
-			u.grade,
-			u.role,
-			u.phone_number,
-			u.email
+		SELECT u.username, u.first_name, u.last_name, u.role
 		FROM class_users cu
 		JOIN users u ON u.username = cu.username
 		WHERE cu.class_id = ?
@@ -174,24 +168,12 @@ func (s *Store) GetUsersByClassID(classID int) ([]*models.User, error) {
 	}
 	defer rows.Close()
 
-	users := make([]*models.User, 0)
+	users := make([]*models.ClassUser, 0)
 	for rows.Next() {
-		var u models.User
-		if err := rows.Scan(
-			&u.Username,
-			&u.PasswordHashed,
-			&u.PasswordNotHashed,
-			&u.FirstName,
-			&u.LastName,
-			&u.School,
-			&u.Grade,
-			&u.Role,
-			&u.PhoneNumber,
-			&u.Email,
-		); err != nil {
+		var u models.ClassUser
+		if err := rows.Scan(&u.Username, &u.FirstName, &u.LastName, &u.Role); err != nil {
 			return nil, err
 		}
-
 		users = append(users, &u)
 	}
 
@@ -298,8 +280,6 @@ func (s *Store) SearchUsers(query, role, grade, school, email, phone string, cla
 	baseQuery := `
 		SELECT DISTINCT
 			u.username,
-			u.password_hashed,
-			u.password_not_hashed,
 			u.first_name,
 			u.last_name,
 			u.school,
@@ -372,8 +352,6 @@ func (s *Store) SearchUsers(query, role, grade, school, email, phone string, cla
 		var u models.User
 		if err := rows.Scan(
 			&u.Username,
-			&u.PasswordHashed,
-			&u.PasswordNotHashed,
 			&u.FirstName,
 			&u.LastName,
 			&u.School,

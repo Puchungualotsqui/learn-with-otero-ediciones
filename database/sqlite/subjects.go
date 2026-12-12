@@ -87,21 +87,6 @@ func (s *Store) DeleteSubjects(names []string) error {
 	return tx.Commit()
 }
 
-func (s *Store) SubjectInUse(name string) (bool, error) {
-	var count int
-
-	err := s.DB.QueryRow(`
-		SELECT
-			(SELECT COUNT(*) FROM classes WHERE subject = ?) +
-			(SELECT COUNT(*) FROM assets   WHERE subject = ?)
-	`, name, name).Scan(&count)
-	if err != nil {
-		return false, err
-	}
-
-	return count > 0, nil
-}
-
 func (s *Store) RenameSubjects(renames []SubjectRename) error {
 	if len(renames) == 0 {
 		return nil

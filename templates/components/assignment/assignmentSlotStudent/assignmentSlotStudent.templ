@@ -1,10 +1,11 @@
 package assignmentSlotStudent
 
 import (
-	"frontend/database/models"
-	"strconv"
 	"fmt"
+	"frontend/database/models"
 	"frontend/helper"
+	"net/url"
+	"strconv"
 )
 
 templ AssignmentSlotStudent(classId int, a *models.Assignment, username, grade, className string) {
@@ -50,12 +51,12 @@ templ AssignmentSlotStudent(classId int, a *models.Assignment, username, grade, 
 		}
 	}}
 
-	<li id={"assignment-slot-" + strconv.Itoa(a.Id)} class="bg-gray-100 mb-2 rounded-md shadow-sm hover:bg-gray-150 transition">
+	<li id={"assignment-slot-" + strconv.Itoa(a.Id)} class="bg-gray-100 mb-2 rounded-md shadow-sm hover:bg-gray-200 transition">
 		<button
-			hx-get={"/" + strconv.Itoa(classId) + "/asignaciones/" + strconv.Itoa(a.Id) + "/submission/" + username}
+			hx-get={"/" + strconv.Itoa(classId) + "/asignaciones/" + strconv.Itoa(a.Id) + "/submission/" + url.PathEscape(username)}
 			hx-target="#submission-detail"
 			hx-swap="outerHTML"
-			class={textColor, "w-full text-left px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-150 transition cursor-pointer"}>
+			class={textColor, "w-full text-left px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-200 transition cursor-pointer"}>
 
 			<div class="flex justify-between items-center">
 				<!-- Left: class name + title -->

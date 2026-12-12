@@ -3,7 +3,6 @@ package storage
 import (
 	"context"
 	"fmt"
-	"log"
 	"os"
 
 	"github.com/kurin/blazer/b2"
@@ -28,7 +27,7 @@ func Init() (*B2Storage, error) {
 	baseUrl := os.Getenv("B2_BASE_URL")
 
 	if keyIdPrivate == "" || appKeyPrivate == "" || bucketPublicName == "" || keyIdPublic == "" || appKeyPublic == "" || bucketPrivateName == "" || baseUrl == "" {
-		log.Fatal("missing B2 env vars")
+		return nil, fmt.Errorf("missing B2 environment variables")
 	}
 
 	publicClient, err := b2.NewClient(context.Background(), keyIdPublic, appKeyPublic)

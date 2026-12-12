@@ -1,8 +1,8 @@
 package admin
 
 import (
-	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"frontend/auth"
 	"frontend/database/sqlite"
@@ -17,6 +17,7 @@ import (
 	"frontend/templates/components/admin/adminUserSearchResults"
 	"html"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -54,9 +55,6 @@ func HandleAdminUserCreatePost(store *sqlite.Store, w http.ResponseWriter, r *ht
 		return
 	}
 
-	fmt.Printf("➡️ [AdminUserCreatePost] Creating user: %s %s | Role=%s | School=%s | Grade=%s\n",
-		firstName, lastName, role, school, grade)
-
 	user, err := store.CreateUser("", "", firstName, lastName, role, school, grade, email, phoneNumber)
 	if err != nil {
 		fmt.Printf("❌ [AdminUserCreatePost] Error creating user: %v\n", err)
@@ -76,7 +74,7 @@ func HandleAdminUserCreatePost(store *sqlite.Store, w http.ResponseWriter, r *ht
 	message := fmt.Sprintf("Nombre de usuario: %s | Contraseña: %s",
 		user.Username, user.PasswordNotHashed)
 
-	modifyURL := fmt.Sprintf("/admin/user/modify?username=%s", user.Username)
+	modifyURL := fmt.Sprintf("/admin/user/modify?username=%s", url.QueryEscape(user.Username))
 
 	adminMessage.AdminMessage(
 		"✅ Usuario creado correctamente",
@@ -127,9 +125,6 @@ func HandleAdminUserModifyUpdate(store *sqlite.Store, w http.ResponseWriter, r *
 		http.Error(w, "Invalid form", http.StatusBadRequest)
 		return
 	}
-
-	fmt.Printf("🧩 PostForm: %#v\n", r.PostForm)
-	fmt.Println("🔹 Raw class_data:", r.FormValue("class_data"))
 
 	var payload struct {
 		Add  []int `json:"add"`
@@ -221,7 +216,6 @@ func HandleAdminUserRevealPassword(store *sqlite.Store, w http.ResponseWriter, r
 	}
 
 	safePassword := html.EscapeString(plain)
-	fmt.Println("safe password:", safePassword)
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	fmt.Fprintf(w, `<input type="text" id="password-field"
@@ -283,15 +277,11 @@ func HandleAdminUserDelete(store *sqlite.Store, w http.ResponseWriter, r *http.R
 		return
 	}
 
-	enteredPassword := r.Header.Get("HX-Prompt")
-	expectedPassword := os.Getenv("ADMIN_PASSWORD")
-
-	if expectedPassword == "" {
-		http.Error(w, "ADMIN_PASSWORD no configurado", http.StatusInternalServerError)
-		return
-	}
-
-	if subtle.ConstantTimeCompare([]byte(enteredPassword), []byte(expectedPassword)) != 1 {
+	if err := verifyAdminPassword(r); err != nil {
+		if errors.Is(err, errAdminPasswordNotConfigured) {
+			http.Error(w, "ADMIN_PASSWORD no configurado", http.StatusInternalServerError)
+			return
+		}
 		http.Error(w, "Contraseña de administrador incorrecta", http.StatusForbidden)
 		return
 	}

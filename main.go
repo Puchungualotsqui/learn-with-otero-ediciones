@@ -1,41 +1,80 @@
 package main
 
 import (
-	"fmt"
+	"context"
+	"errors"
 	"frontend/database/sqlite"
 	"frontend/internal/router"
 	"frontend/storage"
 	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"github.com/joho/godotenv"
 )
 
+func envOr(key, fallback string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return fallback
+}
+
 func main() {
-	if err := godotenv.Load(".venv"); err != nil {
-		log.Fatalf("Error loading .env file: %v", err)
+	// .env is optional: production deployments pass variables through systemd.
+	_ = godotenv.Load(".env")
+
+	b2, err := storage.Init()
+	if err != nil {
+		log.Fatalf("error initializing storage: %v", err)
 	}
 
-	storage, err := storage.Init()
-	if err != nil {
-		log.Fatalf("Error initializing storage: %v", err)
-	}
-	fmt.Println("B2 Storage ready:", storage.BaseUrl)
+	dbPath := envOr("DB_PATH", "data/school.sqlite")
+	seedDemo := os.Getenv("SEED_DEMO") == "true"
 
-	store, err := sqlite.Init("data/school.sqlite")
+	store, err := sqlite.Init(dbPath, seedDemo)
 	if err != nil {
-		log.Fatal("failed to init database:", err)
+		log.Fatalf("failed to init database: %v", err)
 	}
 	defer store.Close()
 
-	// store.RefreshAssets(storage)
-
-	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		router.Router(store, storage, w, r)
+	app := router.New(store, b2, router.Options{
+		CookieSecure: os.Getenv("COOKIE_SECURE") == "true",
 	})
 
-	http.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
+	mux := http.NewServeMux()
+	mux.Handle("/", app)
+	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
 
-	log.Println("🚀 Server running at http://localhost:3000")
-	log.Fatal(http.ListenAndServe(":3000", nil))
+	addr := envOr("LISTEN_ADDR", ":3000")
+	server := &http.Server{
+		Addr:              addr,
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       10 * time.Minute,
+		WriteTimeout:      10 * time.Minute,
+		IdleTimeout:       2 * time.Minute,
+		MaxHeaderBytes:    1 << 20,
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	go func() {
+		log.Printf("server listening on %s", addr)
+		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("server error: %v", err)
+		}
+	}()
+
+	<-ctx.Done()
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		log.Printf("graceful shutdown failed: %v", err)
+	}
 }

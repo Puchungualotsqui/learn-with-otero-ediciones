@@ -340,26 +340,3 @@ func FilterInvalidAssets(assets []*models.Asset, isProfessor bool) []*models.Ass
 
 	return filtered
 }
-
-func FixNames(assets []*models.Asset) []*models.Asset {
-	fixed := make([]*models.Asset, len(assets))
-
-	for i, asset := range assets {
-		name := asset.Name
-		if slash := strings.LastIndex(name, "/"); slash != -1 {
-			name = name[slash+1:]
-		}
-		if dot := strings.LastIndex(name, "."); dot != -1 {
-			name = name[:dot]
-		}
-
-		fixed[i] = &models.Asset{
-			Name:                name,
-			Url:                 asset.Url,
-			StudentVisibility:   asset.StudentVisibility,
-			ProfessorVisibility: asset.ProfessorVisibility,
-		}
-	}
-
-	return fixed
-}

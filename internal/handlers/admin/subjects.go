@@ -9,6 +9,7 @@ import (
 	"frontend/templates/components/admin/adminMessage"
 	"frontend/templates/components/admin/adminSubjectManager"
 	"frontend/templates/components/admin/adminSubjectRename"
+	"frontend/templates/components/swap"
 	"net/http"
 	"strings"
 )
@@ -27,7 +28,7 @@ func HandleAdminSubjectsManagerDefault(store *sqlite.Store, w http.ResponseWrite
 		names[i] = s.Name
 	}
 
-	render.RenderWithLayout(w, r, adminSubjectManager.AdminSubjectManager(names, true), body.Home)
+	render.RenderWithLayout(w, r, adminSubjectManager.AdminSubjectManager(names, swap.Target), body.Home)
 	fmt.Println("  ✔ Render complete")
 }
 
@@ -94,7 +95,7 @@ func HandleAdminSubjectManagerUpdate(store *sqlite.Store, w http.ResponseWriter,
 	}
 
 	adminMessage.AdminMessage("✅ Materias actualizadas", "La materia fue actualizada", "", "").Render(r.Context(), w)
-	adminSubjectManager.AdminSubjectManager(names, false).Render(r.Context(), w)
+	adminSubjectManager.AdminSubjectManager(names, swap.OOB).Render(r.Context(), w)
 }
 
 func HandleAdminSubjectRenameDefault(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {

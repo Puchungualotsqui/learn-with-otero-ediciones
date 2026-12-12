@@ -3,9 +3,10 @@ package adminSubjectManager
 import (
 	"encoding/json"
 	"fmt"
+	"frontend/templates/components/swap"
 )
 
-templ AdminSubjectManager(subjects []string, firstLoad bool) {
+templ AdminSubjectManager(subjects []string, swapMode swap.Mode) {
 	{{ subjectsJSONBytes, _ := json.Marshal(subjects) }}
 	{{ subjectsJSON := string(subjectsJSONBytes) }}
 
@@ -13,7 +14,7 @@ templ AdminSubjectManager(subjects []string, firstLoad bool) {
      x-data="subjectManager()"
      x-init={ fmt.Sprintf(`initExisting(%s)`, subjectsJSON) }
      class="bg-white rounded-lg shadow-md border border-gray-200 p-6 space-y-6 animate-fade-in max-w-3xl mx-auto"
-     if !firstLoad {hx-swap-oob="true"}
+     if swapMode == swap.OOB {hx-swap-oob="true"}
 >
 
   <!-- Header -->

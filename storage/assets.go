@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/url"
-	"path"
-	"strings"
 	"time"
 )
 
@@ -14,22 +12,19 @@ func (s *B2Storage) GetTemporaryLink(ctx context.Context, key string, duration t
 		return "", fmt.Errorf("bucket not initialized")
 	}
 
+	if _, resolvedKey, err := s.resolve(key); err == nil {
+		key = resolvedKey
+	}
+
 	token, err := s.PrivateBucket.AuthToken(ctx, key, duration)
 	if err != nil {
 		return "", fmt.Errorf("failed to get auth token: %w", err)
 	}
 
-	safeKey := path.Clean(key)
-	safeKey = strings.TrimPrefix(safeKey, "/")
-	safeKey = url.PathEscape(safeKey)
-
-	// Build temporary URL
-	tempURL := fmt.Sprintf("https://%s/file/%s/%s?Authorization=%s",
+	return fmt.Sprintf("https://%s/file/%s/%s?Authorization=%s",
 		s.BaseUrl,
 		s.PrivateBucket.Name(),
-		safeKey,
-		token,
-	)
-
-	return tempURL, nil
+		escapeObjectKey(key),
+		url.QueryEscape(token),
+	), nil
 }

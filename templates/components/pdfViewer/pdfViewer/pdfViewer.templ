@@ -3,6 +3,7 @@ package pdfViewer
 import (
 	"frontend/database/models"
 	"frontend/templates/components/pdfViewer/pdfViewerFrame"
+	"net/url"
 )
 
 templ PdfViewer(currentPDF string, pdfList []*models.Asset, classId string) {
@@ -25,7 +26,7 @@ templ PdfViewer(currentPDF string, pdfList []*models.Asset, classId string) {
 			    for _, pdf := range pdfList {
 			      <li>
 			        <button
-			          hx-get={"/" + classId + "/recursos/get-asset/" + pdf.Name}
+			          hx-get={"/" + classId + "/recursos/get-asset/" + url.PathEscape(pdf.Name)}
 			          hx-target="#pdf-viewer-frame"
 			          hx-swap="outerHTML"
 			          class={"w-full text-left px-4 py-3 truncate transition hover:bg-red-50 cursor-pointer " + (func() string {

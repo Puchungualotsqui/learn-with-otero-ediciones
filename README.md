@@ -1,214 +1,172 @@
-# School Management Platform (Go + Templ + HTMX + BoltDB)
+# Otero Ediciones school platform
 
-A lightweight school management platform built in pure Go, designed for managing users, classes, assignments, and submissions. The project focuses on simplicity, performance, and clean architecture without external frameworks.
+Go + templ + HTMX + Alpine.js + Tailwind/daisyUI platform for managing classes,
+assignments, submissions, resources, and users.
 
-## Overview
+## Stack
 
-This application provides:
+- Go standard library `net/http` with a `http.ServeMux` route table and middleware
+- SQLite via `modernc.org/sqlite` (WAL mode)
+- `templ` components and HTMX partial rendering
+- Alpine.js for small client-side state
+- Tailwind CSS + daisyUI
+- Backblaze B2 for assignment/submission files and private learning resources
+- `qpdf` for PDF watermarking
 
-- User authentication with password hashing and encrypted password storage.
+## Requirements
 
-- Role-based access (student and professor).
+- Go 1.26 or newer
+- `qpdf` on the machine that runs the server
+- `templ` CLI for template development: `go install github.com/a-h/templ/cmd/templ@v0.3.1118`
+- The standalone Tailwind binary at `static/css/tailwindcss` (or any Tailwind v4 CLI)
 
-- Class management with multiple users per class.
+## Local setup
 
-- Assignment management per class.
+1. Copy the example environment file and fill it in:
 
-- Submission tracking per assignment and student.
+   ```sh
+   cp .env-example .env
+   chmod 600 .env
+   ```
 
-- Dynamic frontend rendering using Templ and HTMX.
+2. Generate templates and CSS:
 
-- Persistent storage using bbolt (BoltDB).
+   ```sh
+   templ generate
+   ./static/css/tailwindcss -i static/css/input.css -o static/css/output.css
+   ```
 
-- The system is intentionally built with minimal dependencies and a clear separation between database models, DTOs, and presentation logic.
+3. Run the application:
 
-## Technology Stack
+   ```sh
+   go run .
+   ```
 
-Backend:
+   The server listens on `LISTEN_ADDR` (default `:3000`).
 
-- Go (net/http)
+4. Run the checks:
 
-- bbolt (embedded key-value database)
+   ```sh
+   go test ./...
+   go vet ./...
+   ```
 
-- Generic database wrappers
+The `.env` file is ignored by git. Never commit it. `.env-example` documents all
+required keys and is intentionally committed.
 
-- AES encryption for stored plaintext passwords (administrative use)
+## Environment variables
 
-- Password hashing for authentication
+| Variable | Purpose |
+| --- | --- |
+| `LISTEN_ADDR` | HTTP listen address, default `:3000` |
+| `DB_PATH` | SQLite path, default `data/school.sqlite` |
+| `TZ` | Process timezone; academic dates use `America/La_Paz` explicitly |
+| `COOKIE_SECURE` | Set `true` when served over HTTPS |
+| `SEED_DEMO` | Set `true` only to create demo users/classes on a new DB |
+| `ENC_KEY` | 16/24/32-byte key for recoverable password encryption |
+| `ADMIN_PASSWORD` | Initial admin password and confirmation for destructive admin actions |
+| `B2_*` | Backblaze B2 credentials, buckets, and base URL |
+| `EMAIL_FROM`, `EMAIL_PASSWORD` | SMTP credentials for welcome/reminder emails |
 
-Frontend:
-
-- Templ (type-safe Go HTML templates)
-
-- HTMX (partial page updates)
-
-- Tailwind CSS
-
-- DaisyUI
+Passwords are recoverable by design: bcrypt is used for login verification and
+an AES-GCM encrypted copy is retained for administrator recovery. Protect
+`ENC_KEY` and the database accordingly.
 
 ## Architecture
-### Database Layer
 
-The database uses bbolt with structured buckets:
+- `main.go` loads configuration, connects B2 and SQLite, mounts the router, and
+  runs an `http.Server` with timeouts and graceful shutdown.
+- `internal/router` owns authentication, role/class authorization, CSRF
+  protection, the health endpoint, and the route table.
+- `internal/handlers` contains admin, shared user, and generic handlers.
+- `database/sqlite` contains all SQL. `database/models` contains storage models;
+  presentation-only user summaries live in `models.ClassUser` so password
+  material never gets serialized into admin HTML.
+- `templates` contains templ components. The `swap` package replaces ambiguous
+  “first render” booleans with `swap.Target` / `swap.OOB`.
+- `storage` contains B2 upload, delete, listing, and temporary-link helpers.
+- `helper` contains date, filename, URL, and small generic utilities.
 
-- Users
+### Security behavior
 
-- Subjects
+- All unsafe HTTP methods require the `X-CSRF-Token` header; the layout attaches
+  it automatically to HTMX requests and the asset visibility fetches.
+- State-changing routes are POST/PUT/DELETE only. Assignment creation is POST;
+  logout is POST.
+- Destructive admin actions require `ADMIN_PASSWORD` through `hx-prompt`.
+- Session cookies use `HttpOnly`, `SameSite=Lax`, and `Secure` when
+  `COOKIE_SECURE=true`. Server-side sessions expire after 30 days.
+- Students cannot update a submission after its due date.
+- B2 deletes are prefix-scoped to the assignment/submission/asset being edited.
+- New submission uploads use a per-student folder. Existing B2 objects are left
+  untouched; no B2 migration or console change is required.
+- Assignment/submission attachments are stored in the public bucket by design,
+  so a URL grants access to the file.
 
--  Classes
+## Deployment (no Docker)
 
-- Assignments
+The deployment scripts target Debian/Ubuntu hosts with systemd and SSH key
+authentication. Deployment is split into two scripts:
 
-- Submissions
+- `deploy.sh` — first-time provisioning: installs packages, creates the service
+  user, copies the binary/static files, installs the systemd unit, preserves the
+  old Docker-volume database if present, and starts the service.
+- `update.sh` — builds a new release, backs up the SQLite DB, switches the
+  `current` symlink, restarts systemd, and rolls back if `/healthz` fails.
 
-Data is stored using composite keys where necessary. For example:
+Usage:
 
-Submissions use a composite key:
+```sh
+DEPLOY_HOST=server.example.com DEPLOY_USER=root ./deploy.sh
+DEPLOY_HOST=server.example.com DEPLOY_USER=root ./update.sh
 ```
-assignmentId:username
+
+Optional variables: `DEPLOY_PORT`, `APP_ARCH` (`amd64`/`arm64`),
+`STOP_OLD_DOCKER=1`, `PRESERVE_DB=1`, `FRESH_DB=1`, `UPDATE_ENV=1`.
+
+The service runs as the `otero` system user with:
+
+- release: `/opt/otero-platform/current`
+- database: `/var/lib/otero-platform/school.sqlite`
+- environment: `/etc/otero-platform/.env` (mode 600)
+- listen address: `127.0.0.1:3000`
+- backups: `/var/lib/otero-platform/backups/`
+
+Point the existing reverse proxy to `http://127.0.0.1:3000`. If it previously
+used the Docker container name, update the upstream. Set
+`COOKIE_SECURE=true` once HTTPS is in place.
+
+## New school year / data preservation
+
+`update.sh` takes a consistent SQLite backup before every release. For the
+planned fresh school year:
+
+```sh
+FRESH_DB=1 DEPLOY_HOST=... DEPLOY_USER=... ./deploy.sh
 ```
-This ensures uniqueness per assignment and user while allowing efficient prefix scans.
 
-Generic helpers are implemented for:
+This backs up the current database under `/var/lib/otero-platform/backups/` and
+starts a new empty database. If the old Docker volume still exists, it is also
+copied to `backups/legacy-<timestamp>/`. The new database contains only the admin
+account and the initial subject list; `SEED_DEMO=false` prevents demo users from
+being created.
 
-- Save
+The backup is a complete SQLite database and can be used for analytics and email
+lists. For example:
 
-- Get
-
-- Exists
-
-- ListByPrefix
-
-- GetWithPrefix
-
-All database models are located under:
+```sh
+sqlite3 -header -csv school-<timestamp>.sqlite \
+  "SELECT username,email,first_name,last_name,school,grade,role FROM users ORDER BY role,last_name;" \
+  > users-email-list.csv
 ```
-/database/models
-```
-### DTO Layer
 
-DTOs are separated from database models to prevent coupling between storage and presentation.
+B2 is not modified by the database reset, so historical file objects and their
+metadata remain available.
 
-Located under:
-```
-/dto
-```
-Conversion functions are used to map models to DTOs explicitly. This allows future divergence between database structures and UI representations.
+## Notes for future work
 
-### Routing
-
-Routing is handled manually using net/http and a centralized router function. Boolean switch statements are used for flexible route matching.
-
-Examples of supported routes:
-
-- /login
-
-- /
-
-- /{classId}/asignaciones
-
-Authentication is enforced via HTTP cookies. All routes except /login require a valid session cookie.
-
-### Authentication
-
-Authentication flow:
-
-1. User submits login form (HTMX POST).
-
-2. Password is verified using a hashed comparison.
-
-3. On success:
-
-- A session cookie is set.
-
-- HTMX redirects to /.
-
-4. On failure:
-
-- Error message is returned as HTML fragment.
-
-- Displayed dynamically without page reload.
-
-Passwords are:
-
-- Hashed for verification.
-
-- Encrypted (AES) for administrative recovery scenarios.
-
-### Assignment and Submission Logic
-
-Assignments:
-
-- Belong to one class.
-
-- Stored with auto-incremented IDs.
-
-- Retrieved using class-based prefix scanning.
-
-Submissions:
-
-- Unique per assignment and username.
-
-- Stored using composite key: assignmentId:username.
-
-- Support listing by assignment via prefix.
-
-- Support listing by user (currently filtered in-memory).
-
-Designed to scale comfortably for:
-
-- Up to 200 students per assignment.
-
-- Thousands of total submissions.
-
-## Development
-
-To run in development mode:
-```
-goplate watch
-```
-This will:
-
-- Rebuild Tailwind CSS
-
-- Regenerate templ components
-
-- Restart the server
-
-Server runs at:
-```
-http://localhost:3000
-```
-If styles appear broken after changes, perform a hard refresh due to browser caching.
-
-## Production Considerations
-
-- Enable Secure: true on cookies when using HTTPS.
-
-- Implement CSS cache-busting (hash or version query parameter).
-
-- Consider adding a secondary index bucket if submission volume grows significantly.
-
-- Replace username-based session cookie with a random session token for stronger security.
-
-# Project Goals
-
-This project prioritizes:
-
-- Clean architecture
-
-- Minimal dependencies
-
-- Explicit data transformations
-
-- Predictable routing
-
-- Embedded database simplicity
-
-- Full control over the stack
-
-It is designed as a learning-focused but production-capable foundation for a school management system.
-
-## License
-
-Apache 2.0
+- The old Docker artifacts (`Dockerfile`, `.dockerignore`, `redeploy.sh`) and the
+  committed `bin/server` binary were removed.
+- `bin/goplate` is produced by the deployment scripts and is ignored by git.
+- Rotate all credentials that were ever present in `.env`, `.updatecors`, or a
+  locally built image archive.

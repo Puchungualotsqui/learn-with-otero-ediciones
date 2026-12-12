@@ -1,26 +1,34 @@
 package assignmentEditor
 
 import (
-	"frontend/database/models"
 	"encoding/json"
-	"frontend/helper"
+	"frontend/database/models"
+	"frontend/templates/components/swap"
 	"strconv"
 )
 
-templ AssignmentEditor(a *models.Assignment, classId int, firstRender bool) {
+templ AssignmentEditor(a *models.Assignment, classId int, swapMode swap.Mode) {
 	{{
-		var files []string
-	    if a != nil {
-	        files = a.Content
-	    } else {
-	        files = []string{}
-	    }
-	    filesJSON := string(helper.Must(json.Marshal(files)))
+		stateJSON := "{}"
+		if a != nil {
+			payload, _ := json.Marshal(struct {
+				Description string   `json:"description"`
+				Title       string   `json:"title"`
+				Date        string   `json:"date"`
+				Files       []string `json:"files"`
+			}{
+				Description: a.Description,
+				Title:       a.Title,
+				Date:        a.DueDate,
+				Files:       a.Content,
+			})
+			stateJSON = string(payload)
+		}
 	}}
 
 	<section id="assignment-detail"
       class="flex-1 basis-0 min-h-0 bg-white border border-gray-200 shadow-sm rounded-lg p-4 flex flex-col lg:w-1/3"
-      if !firstRender{hx-swap-oob="true"}>
+	      if swapMode == swap.OOB{hx-swap-oob="true"}>
         <div class="flex-1 overflow-y-auto min-h-0">
             if a == nil {
                 <p class="text-gray-500 text-center">
@@ -33,7 +41,8 @@ templ AssignmentEditor(a *models.Assignment, classId int, firstRender bool) {
             hx-swap="outerHTML"
             enctype="multipart/form-data"
             x-data="fileManager()"
-            x-init={ "originalDescription = `" + a.Description + "`; originalTitle = `" + a.Title + "`; originalDate = `" + a.DueDate + "`; initExisting(" + filesJSON + ");" }
+            x-init="initFromState(JSON.parse($el.dataset.state))"
+            data-state={ stateJSON }
             @submit="uploading = true; finalizeDeletions()"
             @htmx:after-request="resetState()"
             class="flex flex-col flex-1 min-h-0 overflow-y-auto px-4"

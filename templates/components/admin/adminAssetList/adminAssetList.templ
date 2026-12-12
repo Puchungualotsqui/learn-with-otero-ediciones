@@ -1,8 +1,9 @@
 package adminAssetList
 
 import (
-	"fmt"
 	"frontend/database/models"
+	"frontend/helper"
+	"net/url"
 )
 
 templ AdminAssetList(assets []*models.Asset, subject, grade string) {
@@ -41,7 +42,7 @@ templ AdminAssetList(assets []*models.Asset, subject, grade string) {
 
 		<input type="file" name="uploads" x-ref="uploads" class="hidden" multiple>
 
-		<div id="asset-list" class="border border-gray-200 rounded-lg mt-4 overflow-hidden bg-white">
+		<div id="asset-table" class="border border-gray-200 rounded-lg mt-4 overflow-hidden bg-white">
 		    <table class="w-full border-collapse">
 		        <thead class="bg-gray-100 text-gray-700 text-xs uppercase tracking-wider">
 		            <tr>
@@ -79,7 +80,10 @@ templ AdminAssetList(assets []*models.Asset, subject, grade string) {
 								    <div class="flex items-center justify-center">
 								        <input type="checkbox"
 									       class="checkbox checkbox-error checkbox-sm"
-									       @change={ fmt.Sprintf("fetch('/admin/asset/manage/visibility?name=%s&subject=%s&grade=%s&target=student&value=' + $el.checked, {method: 'POST'})", a.Name, subject, grade) }
+									       data-name={ a.Name }
+									       data-subject={ subject }
+									       data-grade={ grade }
+									       @change="setAssetVisibility($el.dataset.name, $el.dataset.subject, $el.dataset.grade, 'student', $el.checked)"
 									       if a.StudentVisibility { checked } />
 								    </div>
 								</td>
@@ -88,13 +92,16 @@ templ AdminAssetList(assets []*models.Asset, subject, grade string) {
 								    <div class="flex items-center justify-center">
 								        <input type="checkbox"
 									       class="checkbox checkbox-error checkbox-sm"
-									       @change={ fmt.Sprintf("fetch('/admin/asset/manage/visibility?name=%s&subject=%s&grade=%s&target=professor&value=' + $el.checked, {method: 'POST'})", a.Name, subject, grade) }
+									       data-name={ a.Name }
+									       data-subject={ subject }
+									       data-grade={ grade }
+									       @change="setAssetVisibility($el.dataset.name, $el.dataset.subject, $el.dataset.grade, 'professor', $el.checked)"
 									       if a.ProfessorVisibility { checked } />
 								    </div>
 								</td>
 
 		                        <td class="px-4 py-3 text-sm">
-		                            <a hx-get={ fmt.Sprintf("/admin/asset/view?subject=%s&grade=%s&name=%s", subject, grade, a.Name) }
+		                            <a hx-get={ "/admin/asset/view?subject=" + url.QueryEscape(subject) + "&grade=" + url.QueryEscape(grade) + "&name=" + url.QueryEscape(a.Name) }
 		                               hx-target="#pdf-viewer-frame" hx-swap="outerHTML"
 		                               class="text-red-600 hover:text-red-800 font-medium underline cursor-pointer">Ver PDF</a>
 		                        </td>
@@ -102,7 +109,7 @@ templ AdminAssetList(assets []*models.Asset, subject, grade string) {
 		                            <button type="button"
 		                                    hx-post="/admin/asset/manage/delete"
 		                                    hx-confirm="¿Estás seguro de eliminar este archivo?"
-		                                    hx-vals={ fmt.Sprintf(`js:{ name: "%s", subject: "%s", grade: "%s" }`, a.Name, subject, grade) }
+		                                    hx-vals={ string(helper.MustJSON(map[string]string{"name": a.Name, "subject": subject, "grade": grade})) }
 		                                    hx-target="#asset-list"
 		                                    hx-swap="innerHTML"
 		                                    class="p-2 text-gray-400 hover:text-red-600 transition-colors">

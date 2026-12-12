@@ -18,13 +18,11 @@ func (s *Store) CreateAssignment(classId int, title, description, dueDate string
 		VALUES (?, ?, ?, ?)
 	`, classId, title, description, dueDate)
 	if err != nil {
-		fmt.Printf("❌ [CreateAssignment] failed inserting assignment: %v\n", err)
 		return nil, err
 	}
 
 	id64, err := res.LastInsertId()
 	if err != nil {
-		fmt.Printf("❌ [CreateAssignment] failed getting last insert id: %v\n", err)
 		return nil, err
 	}
 
@@ -35,8 +33,6 @@ func (s *Store) CreateAssignment(classId int, title, description, dueDate string
 		DueDate:     dueDate,
 		Content:     []string{},
 	}
-
-	fmt.Printf("✅ [CreateAssignment] Stored assignment %+v\n", a)
 
 	rows, err := tx.Query(`
 		SELECT u.username
@@ -54,14 +50,12 @@ func (s *Store) CreateAssignment(classId int, title, description, dueDate string
 		var username string
 		if err := rows.Scan(&username); err != nil {
 			rows.Close()
-			fmt.Printf("X Error scanning class user: %v\n", err)
 			return nil, err
 		}
 		usernames = append(usernames, username)
 	}
 	if err := rows.Err(); err != nil {
 		rows.Close()
-		fmt.Printf("X Error iterating class users: %v\n", err)
 		return nil, err
 	}
 	rows.Close()
@@ -73,17 +67,55 @@ func (s *Store) CreateAssignment(classId int, title, description, dueDate string
 			) VALUES (?, ?, ?, ?, ?, ?)
 		`, classId, int(id64), username, "", "", "")
 		if err != nil {
-			fmt.Printf("X Error creating user submission for %s: %v\n", username, err)
-			continue
+			return nil, fmt.Errorf("create submission for %s: %w", username, err)
 		}
 	}
 
 	if err := tx.Commit(); err != nil {
-		fmt.Printf("❌ [CreateAssignment] failed committing: %v\n", err)
 		return nil, err
 	}
 
 	return a, nil
+}
+
+// BackfillMissingSubmissions creates the blank submission rows that older
+// releases did not create when a student joined a class after an assignment
+// had been created. It is idempotent and safe to run on every startup.
+func (s *Store) BackfillMissingSubmissions() error {
+	_, err := s.DB.Exec(`
+		INSERT OR IGNORE INTO submissions (
+			class_id, assignment_id, username, description, submitted_at, grade
+		)
+		SELECT a.class_id, a.id, cu.username, '', '', ''
+		FROM assignments a
+		JOIN class_users cu ON cu.class_id = a.class_id
+		JOIN users u ON u.username = cu.username AND u.role = 'student'
+		WHERE NOT EXISTS (
+			SELECT 1
+			FROM submissions s
+			WHERE s.class_id = a.class_id
+			  AND s.assignment_id = a.id
+			  AND s.username = cu.username
+		)
+	`)
+	if err != nil {
+		return fmt.Errorf("backfill missing submissions: %w", err)
+	}
+	return nil
+}
+
+// EnsureSubmission returns the student's submission, creating an empty one if
+// the student joined the class after the assignment was created.
+func (s *Store) EnsureSubmission(classID, assignmentID int, username string) (*models.Submission, error) {
+	if _, err := s.DB.Exec(`
+		INSERT OR IGNORE INTO submissions (
+			class_id, assignment_id, username, description, submitted_at, grade
+		)
+		VALUES (?, ?, ?, '', '', '')
+	`, classID, assignmentID, username); err != nil {
+		return nil, fmt.Errorf("ensure submission: %w", err)
+	}
+	return s.GetSubmission(classID, assignmentID, username)
 }
 
 func (s *Store) ListAssignmentsOfClass(classID int) ([]*models.Assignment, error) {

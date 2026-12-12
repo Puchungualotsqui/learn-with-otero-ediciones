@@ -5,17 +5,17 @@ import (
 	"strconv"
 )
 
-templ AssignmentSlotProfessor(classId int, a *models.Assignment, deleteButton bool, className string) {
+templ AssignmentSlotProfessor(classId int, a *models.Assignment, canManage bool, className string) {
 	{{
 		subUrl := "/submissions"
-		if deleteButton {
+		if canManage {
 			subUrl = "/details"
 		}
 	}}
 	if a != nil {
 		<li
 			id={"assignment-slot-" + strconv.Itoa(a.Id)}
-			class="bg-gray-100 mb-2 rounded-md shadow-sm hover:bg-gray-150 transition"
+			class="bg-gray-100 mb-2 rounded-md shadow-sm hover:bg-gray-200 transition"
 		>
 			<div class="flex justify-between items-center px-3 py-2 rounded-md text-sm font-medium text-gray-700">
 				<!-- Left: Class name + title -->
@@ -48,7 +48,7 @@ templ AssignmentSlotProfessor(classId int, a *models.Assignment, deleteButton bo
 						{ a.DueDate }
 					</button>
 
-					if deleteButton {
+					if canManage {
 						<button
 							hx-delete={"/" + strconv.Itoa(classId) + "/asignaciones/delete?id=" + strconv.Itoa(a.Id)}
 							hx-target="closest li"

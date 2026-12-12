@@ -8899,6 +8899,9 @@
   }
 }
 @layer base {
+  [x-cloak] {
+    display: none !important;
+  }
   .custom-scrollbar {
     overflow-y: scroll !important;
     scrollbar-gutter: stable;

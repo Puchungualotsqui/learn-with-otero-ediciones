@@ -1,7 +1,8 @@
 package auth
 
 import (
-	"math/rand"
+	"crypto/rand"
+	"fmt"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -16,20 +17,45 @@ func CheckPassword(hash, password string) bool {
 	return err == nil
 }
 
-func GenerateRandomPassword(length int) string {
-	const charset = "abcdefghijklmnopqrstuvwxyz" +
-		"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-
-	b := make([]byte, length)
-	if _, err := rand.Read(b); err != nil {
-		// fallback: use insecure but deterministic random if crypto fails
-		for i := range b {
-			b[i] = charset[rand.Intn(len(charset))]
-		}
-	} else {
-		for i := range b {
-			b[i] = charset[int(b[i])%len(charset)]
-		}
+var dummyPasswordHash = func() []byte {
+	hash, err := bcrypt.GenerateFromPassword([]byte("not-a-real-password"), bcrypt.DefaultCost)
+	if err != nil {
+		return nil
 	}
-	return string(b)
+	return hash
+}()
+
+// CheckDummyPassword spends the same bcrypt work as CheckPassword for unknown
+// usernames, reducing login timing differences.
+func CheckDummyPassword(password string) {
+	if dummyPasswordHash != nil {
+		_ = bcrypt.CompareHashAndPassword(dummyPasswordHash, []byte(password))
+	}
+}
+
+// GenerateRandomPassword uses crypto/rand for every character. It never falls
+// back to a predictable source.
+func GenerateRandomPassword(length int) (string, error) {
+	if length <= 0 {
+		return "", fmt.Errorf("password length must be positive")
+	}
+
+	const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+	// Reject bytes that would introduce modulo bias.
+	limit := 256 - (256 % len(charset))
+
+	out := make([]byte, length)
+	buf := make([]byte, 1)
+	for i := 0; i < length; {
+		if _, err := rand.Read(buf); err != nil {
+			return "", fmt.Errorf("generate random password: %w", err)
+		}
+		if int(buf[0]) >= limit {
+			continue
+		}
+		out[i] = charset[int(buf[0])%len(charset)]
+		i++
+	}
+
+	return string(out), nil
 }

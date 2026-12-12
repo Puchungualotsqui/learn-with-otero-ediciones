@@ -5,7 +5,14 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
+	"time"
 )
+
+const sessionMaxAge = 30 * 24 * time.Hour
+
+func sessionCutoff() string {
+	return time.Now().UTC().Add(-sessionMaxAge).Format("2006-01-02 15:04:05")
+}
 
 func (s *Store) GenerateSession(username string) (string, error) {
 	b := make([]byte, 32)
@@ -13,6 +20,8 @@ func (s *Store) GenerateSession(username string) (string, error) {
 		return "", err
 	}
 	sessionID := hex.EncodeToString(b)
+
+	_, _ = s.DB.Exec(`DELETE FROM sessions WHERE created_at < ?`, sessionCutoff())
 
 	_, err := s.DB.Exec(`
 		INSERT INTO sessions (session_id, username)
@@ -29,8 +38,8 @@ func (s *Store) GetUserFromSession(sessionID string) (string, error) {
 	row := s.DB.QueryRow(`
 		SELECT username
 		FROM sessions
-		WHERE session_id = ?
-	`, sessionID)
+		WHERE session_id = ? AND created_at >= ?
+	`, sessionID, sessionCutoff())
 
 	var username string
 	if err := row.Scan(&username); err != nil {

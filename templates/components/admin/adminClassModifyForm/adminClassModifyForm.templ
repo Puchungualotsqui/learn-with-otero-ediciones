@@ -6,7 +6,7 @@ import (
 	"frontend/database/models"
 )
 
-templ AdminClassModifyForm(class *models.Class, users []*models.User, subjects []string) {
+templ AdminClassModifyForm(class *models.Class, users []*models.ClassUser, subjects []string) {
 	{{ usersJSONBytes, _ := json.Marshal(users) }}
 	{{ usersJSON := string(usersJSONBytes) }}
 	<div

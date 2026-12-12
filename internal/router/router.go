@@ -1,11 +1,13 @@
 package router
 
 import (
-	"fmt"
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
 	"frontend/auth"
 	"frontend/database/models"
 	"frontend/database/sqlite"
-	"frontend/helper"
 	"frontend/internal/handlers/admin"
 	"frontend/internal/handlers/commonUsers"
 	"frontend/internal/handlers/generics"
@@ -15,443 +17,518 @@ import (
 	"frontend/templates/components/home"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 )
 
-func Router(store *sqlite.Store, storage *storage.B2Storage, w http.ResponseWriter, r *http.Request) {
-	path := strings.Trim(r.URL.Path, "/")
-	parts := strings.Split(path, "/")
+type Options struct {
+	CookieSecure bool
+}
 
-	helper.PrintArray(parts)
+type contextKey string
 
-	var username string
-	if parts[0] != "login" { // protect everything except /login
-		cookie, err := r.Cookie("session_id")
+const (
+	authContextKey contextKey = "auth"
+	csrfCookieName            = "csrf_token"
+	csrfHeaderName            = "X-CSRF-Token"
+)
+
+type AuthContext struct {
+	User      *models.User
+	Professor bool
+}
+
+type Router struct {
+	store   *sqlite.Store
+	storage *storage.B2Storage
+	opts    Options
+}
+
+func New(store *sqlite.Store, b2 *storage.B2Storage, opts Options) http.Handler {
+	r := &Router{store: store, storage: b2, opts: opts}
+
+	public := http.NewServeMux()
+	public.HandleFunc("GET /login", r.handleLoginGet)
+	public.HandleFunc("POST /login", r.handleLoginPost)
+	public.HandleFunc("POST /logout", r.handleLogout)
+	public.HandleFunc("GET /healthz", r.handleHealth)
+
+	protected := http.NewServeMux()
+	protected.HandleFunc("GET /{$}", r.handleHome)
+	protected.HandleFunc("GET /calendar", r.handleCalendar)
+
+	protected.HandleFunc("GET /{class}/asignaciones", r.withClass(r.handleAssignmentsDefault))
+	protected.HandleFunc("POST /{class}/asignaciones/new", r.withClass(r.handleAssignmentNew))
+	protected.HandleFunc("DELETE /{class}/asignaciones/delete", r.withClass(r.handleAssignmentDelete))
+	protected.HandleFunc("POST /{class}/asignaciones/{assignment}/update", r.withClass(r.handleAssignmentUpdate))
+	protected.HandleFunc("GET /{class}/asignaciones/{assignment}/submissions", r.withClass(r.handleAssignmentSubmissions))
+	protected.HandleFunc("GET /{class}/asignaciones/{assignment}/details", r.withClass(r.handleAssignmentDetail))
+	protected.HandleFunc("GET /{class}/asignaciones/{assignment}/submission/{username}", r.withClass(r.handleAssignmentSubmission))
+	protected.HandleFunc("POST /{class}/asignaciones/{assignment}/submission/update", r.withClass(r.handleSubmissionUpdate))
+	protected.HandleFunc("POST /{class}/asignaciones/{assignment}/submission/{username}/grade", r.withClass(r.handleSubmissionGrade))
+	protected.HandleFunc("GET /{class}/entregas", r.withClass(r.handleEntregas))
+	protected.HandleFunc("GET /{class}/recursos", r.withClass(r.handleAssets))
+	protected.HandleFunc("GET /{class}/recursos/get-asset/{asset}", r.withClass(r.handleGetAsset))
+
+	protected.HandleFunc("GET /admin", r.requireAdmin(r.handleAdminHome))
+	protected.HandleFunc("GET /admin/user/create", r.requireAdmin(r.handleAdminUserCreateDefault))
+	protected.HandleFunc("POST /admin/user/create", r.requireAdmin(r.handleAdminUserCreatePost))
+	protected.HandleFunc("GET /admin/user/modify", r.requireAdmin(r.handleAdminUserModifyDefault))
+	protected.HandleFunc("GET /admin/user/modify/search", r.requireAdmin(r.handleAdminUserModifySearch))
+	protected.HandleFunc("GET /admin/user/modify/reveal-password", r.requireAdmin(r.handleAdminUserRevealPassword))
+	protected.HandleFunc("POST /admin/user/modify/update", r.requireAdmin(r.handleAdminUserModifyUpdate))
+	protected.HandleFunc("POST /admin/user/modify/send-remember-email", r.requireAdmin(r.handleAdminUserRememberPassword))
+	protected.HandleFunc("POST /admin/user/modify/delete", r.requireAdmin(r.handleAdminUserDelete))
+	protected.HandleFunc("GET /admin/user/search", r.requireAdmin(r.handleAdminUserSearchDefault))
+	protected.HandleFunc("GET /admin/user/search/look-up", r.requireAdmin(r.handleAdminUserSearchLookUp))
+
+	protected.HandleFunc("GET /admin/class/create", r.requireAdmin(r.handleAdminClassCreateDefault))
+	protected.HandleFunc("POST /admin/class/create", r.requireAdmin(r.handleAdminClassCreatePost))
+	protected.HandleFunc("GET /admin/class/modify", r.requireAdmin(r.handleAdminClassModifyDefault))
+	protected.HandleFunc("GET /admin/class/modify/search", r.requireAdmin(r.handleAdminClassModifySearch))
+	protected.HandleFunc("POST /admin/class/modify/update", r.requireAdmin(r.handleAdminClassModifyUpdate))
+	protected.HandleFunc("POST /admin/class/modify/delete", r.requireAdmin(r.handleAdminClassModifyDelete))
+	protected.HandleFunc("GET /admin/class/search", r.requireAdmin(r.handleAdminClassSearchDefault))
+	protected.HandleFunc("GET /admin/class/search/look-up", r.requireAdmin(r.handleAdminClassSearchLookUp))
+
+	protected.HandleFunc("GET /admin/subject/manage", r.requireAdmin(r.handleAdminSubjectManagerDefault))
+	protected.HandleFunc("POST /admin/subject/manage/update", r.requireAdmin(r.handleAdminSubjectManagerUpdate))
+	protected.HandleFunc("GET /admin/subject/rename", r.requireAdmin(r.handleAdminSubjectRenameDefault))
+	protected.HandleFunc("POST /admin/subject/rename/update", r.requireAdmin(r.handleAdminSubjectRenameUpdate))
+
+	protected.HandleFunc("GET /admin/asset/manage", r.requireAdmin(r.handleAdminAssetManagerDefault))
+	protected.HandleFunc("GET /admin/asset/manage/list", r.requireAdmin(r.handleAdminAssetList))
+	protected.HandleFunc("POST /admin/asset/manage/upload", r.requireAdmin(r.handleAdminAssetUpload))
+	protected.HandleFunc("POST /admin/asset/manage/delete", r.requireAdmin(r.handleAdminAssetDelete))
+	protected.HandleFunc("POST /admin/asset/manage/visibility", r.requireAdmin(r.handleAdminAssetVisibility))
+	protected.HandleFunc("GET /admin/asset/view", r.requireAdmin(r.handleAdminAssetView))
+	protected.HandleFunc("POST /admin/asset/refresh", r.requireAdmin(r.handleAdminAssetRefresh))
+
+	public.Handle("/", r.requireAuth(protected))
+
+	return r.recoverPanic(r.securityHeaders(r.csrf(public)))
+}
+
+func authFrom(r *http.Request) *AuthContext {
+	auth, ok := r.Context().Value(authContextKey).(*AuthContext)
+	if !ok {
+		return nil
+	}
+	return auth
+}
+
+func (r *Router) requireAuth(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		redirectToLogin := func() {
+			if req.Header.Get("HX-Request") == "true" {
+				w.Header().Set("HX-Redirect", "/login")
+				w.WriteHeader(http.StatusOK)
+				return
+			}
+			http.Redirect(w, req, "/login", http.StatusFound)
+		}
+
+		cookie, err := req.Cookie("session_id")
 		if err != nil {
-			http.Redirect(w, r, "/login", http.StatusFound)
+			redirectToLogin()
 			return
 		}
 
-		username, err = store.GetUserFromSession(cookie.Value)
+		username, err := r.store.GetUserFromSession(cookie.Value)
 		if err != nil {
-			http.Redirect(w, r, "/login", http.StatusFound)
+			redirectToLogin()
 			return
 		}
+
+		user, err := r.store.GetUser(username)
+		if err != nil {
+			_ = r.store.DeleteSession(cookie.Value)
+			redirectToLogin()
+			return
+		}
+
+		auth := &AuthContext{
+			User:      user,
+			Professor: user.Role == "professor",
+		}
+		ctx := context.WithValue(req.Context(), authContextKey, auth)
+		next.ServeHTTP(w, req.WithContext(ctx))
+	})
+}
+
+func (r *Router) requireAdmin(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, req *http.Request) {
+		auth := authFrom(req)
+		if auth == nil || auth.User.Role != "admin" {
+			http.Error(w, "Not allowed", http.StatusForbidden)
+			return
+		}
+		next(w, req)
+	}
+}
+
+func (r *Router) withClass(next func(http.ResponseWriter, *http.Request, int, *AuthContext)) http.HandlerFunc {
+	return func(w http.ResponseWriter, req *http.Request) {
+		auth := authFrom(req)
+		if auth == nil {
+			http.Redirect(w, req, "/login", http.StatusFound)
+			return
+		}
+
+		classID, err := strconv.Atoi(req.PathValue("class"))
+		if err != nil || !slices.Contains(auth.User.Classes, classID) {
+			http.NotFound(w, req)
+			return
+		}
+
+		next(w, req, classID, auth)
+	}
+}
+
+func (r *Router) handleHealth(w http.ResponseWriter, req *http.Request) {
+	if err := r.store.DB.PingContext(req.Context()); err != nil {
+		http.Error(w, "unhealthy", http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Write([]byte("ok"))
+}
+
+func (r *Router) handleLoginGet(w http.ResponseWriter, req *http.Request) {
+	render.RenderWithLayout(w, req, body.Auth())
+}
+
+func (r *Router) handleLoginPost(w http.ResponseWriter, req *http.Request) {
+	username := strings.TrimSpace(req.FormValue("username"))
+	password := req.FormValue("password")
+
+	user, err := r.store.GetUser(username)
+	if err != nil {
+		auth.CheckDummyPassword(password)
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("Usuario o contraseña incorrectos"))
+		return
 	}
 
-	switch {
-	case parts[0] == "login":
-		switch r.Method {
-		case http.MethodGet:
-			render.RenderWithLayout(w, r, body.Auth())
+	if !auth.CheckPassword(user.PasswordHashed, password) {
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("Usuario o contraseña incorrectos"))
+		return
+	}
 
-		case http.MethodPost:
-			username := strings.TrimSpace(r.FormValue("username"))
-			password := r.FormValue("password")
+	sessionID, err := r.store.GenerateSession(username)
+	if err != nil {
+		http.Error(w, "Error creando sesión", http.StatusInternalServerError)
+		return
+	}
 
-			user, err := store.GetUser(username)
+	http.SetCookie(w, &http.Cookie{
+		Name:     "session_id",
+		Value:    sessionID,
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   r.opts.CookieSecure,
+		SameSite: http.SameSiteLaxMode,
+	})
+
+	w.Header().Set("HX-Redirect", "/")
+}
+
+func (r *Router) handleLogout(w http.ResponseWriter, req *http.Request) {
+	cookie, err := req.Cookie("session_id")
+	if err == nil {
+		_ = r.store.DeleteSession(cookie.Value)
+	}
+
+	http.SetCookie(w, &http.Cookie{
+		Name:     "session_id",
+		Value:    "",
+		Path:     "/",
+		MaxAge:   -1,
+		HttpOnly: true,
+		Secure:   r.opts.CookieSecure,
+		SameSite: http.SameSiteLaxMode,
+	})
+
+	w.Header().Set("HX-Redirect", "/login")
+	w.WriteHeader(http.StatusOK)
+}
+
+func (r *Router) handleHome(w http.ResponseWriter, req *http.Request) {
+	auth := authFrom(req)
+	if auth.User.Role == "admin" {
+		admin.HandleAdminDefault(w, req)
+		return
+	}
+
+	classes, err := r.store.GetClassesByUsername(auth.User.Username)
+	if err != nil {
+		log.Printf("user %s classes not loaded: %v", auth.User.Username, err)
+		classes = []*models.Class{}
+	}
+
+	render.RenderWithLayout(w, req, home.Home(classes, auth.Professor), body.Home)
+}
+
+func (r *Router) handleCalendar(w http.ResponseWriter, req *http.Request) {
+	auth := authFrom(req)
+	commonUsers.HandleCalendarStudentDefault(r.store, w, req, auth.User.Username, auth.Professor)
+}
+
+func assignmentID(w http.ResponseWriter, req *http.Request) (int, bool) {
+	id, err := strconv.Atoi(req.PathValue("assignment"))
+	if err != nil {
+		http.Error(w, "Invalid assignment id", http.StatusBadRequest)
+		return 0, false
+	}
+	return id, true
+}
+
+func (r *Router) handleAssignmentsDefault(w http.ResponseWriter, req *http.Request, classID int, auth *AuthContext) {
+	commonUsers.HandleAssignmentDefault(r.store, w, req, classID, auth.Professor, auth.User.Username)
+}
+
+func (r *Router) handleAssignmentNew(w http.ResponseWriter, req *http.Request, classID int, auth *AuthContext) {
+	commonUsers.HandleAssignmentNew(r.store, w, req, classID, auth.Professor)
+}
+
+func (r *Router) handleAssignmentDelete(w http.ResponseWriter, req *http.Request, classID int, auth *AuthContext) {
+	commonUsers.HandleAssignmentDelete(r.store, r.storage, w, req, classID, auth.Professor)
+}
+
+func (r *Router) handleAssignmentUpdate(w http.ResponseWriter, req *http.Request, classID int, auth *AuthContext) {
+	id, ok := assignmentID(w, req)
+	if !ok {
+		return
+	}
+	commonUsers.HandleAssignmentUpdate(r.store, r.storage, w, req, classID, id, auth.Professor)
+}
+
+func (r *Router) handleAssignmentSubmissions(w http.ResponseWriter, req *http.Request, classID int, auth *AuthContext) {
+	id, ok := assignmentID(w, req)
+	if !ok {
+		return
+	}
+	commonUsers.HandleAssignmentSubmissions(r.store, w, req, classID, id, auth.Professor)
+}
+
+func (r *Router) handleAssignmentDetail(w http.ResponseWriter, req *http.Request, classID int, auth *AuthContext) {
+	id, ok := assignmentID(w, req)
+	if !ok {
+		return
+	}
+	commonUsers.HandleAssignmentDetail(r.store, w, req, classID, auth.Professor, id)
+}
+
+func (r *Router) handleAssignmentSubmission(w http.ResponseWriter, req *http.Request, classID int, auth *AuthContext) {
+	id, ok := assignmentID(w, req)
+	if !ok {
+		return
+	}
+	commonUsers.HandleAssignmentSubmission(r.store, w, req, classID, id, req.PathValue("username"), auth.User.Username, auth.Professor)
+}
+
+func (r *Router) handleSubmissionUpdate(w http.ResponseWriter, req *http.Request, classID int, auth *AuthContext) {
+	id, ok := assignmentID(w, req)
+	if !ok {
+		return
+	}
+	commonUsers.HandleSubmissionUpdate(r.store, r.storage, w, req, classID, id, auth.User.Username, auth.Professor)
+}
+
+func (r *Router) handleSubmissionGrade(w http.ResponseWriter, req *http.Request, classID int, auth *AuthContext) {
+	id, ok := assignmentID(w, req)
+	if !ok {
+		return
+	}
+	commonUsers.HandleSubmissionGrade(r.store, w, req, classID, id, req.PathValue("username"), auth.Professor)
+}
+
+func (r *Router) handleEntregas(w http.ResponseWriter, req *http.Request, classID int, auth *AuthContext) {
+	commonUsers.HandleSubmissionDefault(r.store, w, req, classID, auth.Professor, auth.User.Username)
+}
+
+func (r *Router) handleAssets(w http.ResponseWriter, req *http.Request, classID int, auth *AuthContext) {
+	generics.HandleAssetsDefault(r.store, w, req, classID, auth.Professor)
+}
+
+func (r *Router) handleGetAsset(w http.ResponseWriter, req *http.Request, classID int, auth *AuthContext) {
+	generics.HandleGetAsset(r.store, r.storage, w, req, classID, req.PathValue("asset"), auth.Professor)
+}
+
+func (r *Router) handleAdminHome(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminDefault(w, req)
+}
+
+func (r *Router) handleAdminUserCreateDefault(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminUserCreateDefault(w, req)
+}
+func (r *Router) handleAdminUserCreatePost(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminUserCreatePost(r.store, w, req)
+}
+func (r *Router) handleAdminUserModifyDefault(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminUserModifyDefault(w, req)
+}
+func (r *Router) handleAdminUserModifySearch(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminUserModifySearch(r.store, w, req)
+}
+func (r *Router) handleAdminUserRevealPassword(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminUserRevealPassword(r.store, w, req)
+}
+func (r *Router) handleAdminUserModifyUpdate(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminUserModifyUpdate(r.store, w, req)
+}
+func (r *Router) handleAdminUserRememberPassword(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminUserRememberPassword(r.store, w, req)
+}
+func (r *Router) handleAdminUserDelete(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminUserDelete(r.store, w, req)
+}
+func (r *Router) handleAdminUserSearchDefault(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminUserSearchDefault(w, req)
+}
+func (r *Router) handleAdminUserSearchLookUp(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminUserSearchLookUp(r.store, w, req)
+}
+
+func (r *Router) handleAdminClassCreateDefault(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminClassCreateDefault(r.store, w, req)
+}
+func (r *Router) handleAdminClassCreatePost(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminClassCreatePost(r.store, w, req)
+}
+func (r *Router) handleAdminClassModifyDefault(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminClassModifyDefault(w, req)
+}
+func (r *Router) handleAdminClassModifySearch(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminClassModifySearch(r.store, w, req)
+}
+func (r *Router) handleAdminClassModifyUpdate(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminClassModifyUpdate(r.store, w, req)
+}
+func (r *Router) handleAdminClassModifyDelete(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminClassModifyDelete(r.store, w, req)
+}
+func (r *Router) handleAdminClassSearchDefault(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminClassSearchDefault(r.store, w, req)
+}
+func (r *Router) handleAdminClassSearchLookUp(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminClassSearchLookUp(r.store, w, req)
+}
+
+func (r *Router) handleAdminSubjectManagerDefault(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminSubjectsManagerDefault(r.store, w, req)
+}
+func (r *Router) handleAdminSubjectManagerUpdate(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminSubjectManagerUpdate(r.store, w, req)
+}
+func (r *Router) handleAdminSubjectRenameDefault(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminSubjectRenameDefault(r.store, w, req)
+}
+func (r *Router) handleAdminSubjectRenameUpdate(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminSubjectRenameUpdate(r.store, w, req)
+}
+
+func (r *Router) handleAdminAssetManagerDefault(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminAssetManagerDefault(r.store, w, req)
+}
+func (r *Router) handleAdminAssetList(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminAssetList(r.store, w, req)
+}
+func (r *Router) handleAdminAssetUpload(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminAssetManageUpload(r.store, r.storage, w, req)
+}
+func (r *Router) handleAdminAssetDelete(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminAssetManageDelete(r.store, r.storage, w, req)
+}
+func (r *Router) handleAdminAssetVisibility(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminAssetManageVisibility(r.store, w, req)
+}
+func (r *Router) handleAdminAssetView(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminAssetView(r.store, r.storage, w, req)
+}
+func (r *Router) handleAdminAssetRefresh(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminAssetRefresh(r.store, r.storage, w, req)
+}
+
+func (r *Router) securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		w.Header().Set("Cache-Control", "no-store")
+		if r.opts.CookieSecure {
+			w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		}
+		next.ServeHTTP(w, req)
+	})
+}
+
+func (r *Router) recoverPanic(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		defer func() {
+			if rec := recover(); rec != nil {
+				log.Printf("panic serving %s %s: %v", req.Method, req.URL.Path, rec)
+				http.Error(w, "Internal server error", http.StatusInternalServerError)
+			}
+		}()
+		next.ServeHTTP(w, req)
+	})
+}
+
+func (r *Router) csrf(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		token := ""
+		if cookie, err := req.Cookie(csrfCookieName); err == nil {
+			token = cookie.Value
+		}
+		if token == "" {
+			generated, err := newCSRFToken()
 			if err != nil {
-				w.WriteHeader(http.StatusOK)
-				w.Write([]byte("Usuario no encontrado"))
+				http.Error(w, "Could not initialize session security", http.StatusInternalServerError)
 				return
 			}
-
-			if !auth.CheckPassword(user.PasswordHashed, password) {
-				w.WriteHeader(http.StatusOK)
-				w.Write([]byte("Contraseña incorrecta"))
-				return
-			}
-
-			sessionID, err := store.GenerateSession(username)
-			if err != nil {
-				http.Error(w, "Error creando sesión", http.StatusInternalServerError)
-				return
-			}
-
+			token = generated
 			http.SetCookie(w, &http.Cookie{
-				Name:     "session_id",
-				Value:    sessionID,
+				Name:     csrfCookieName,
+				Value:    token,
 				Path:     "/",
-				HttpOnly: true,
-				Secure:   false, // set true in production with HTTPS
+				HttpOnly: false,
+				Secure:   r.opts.CookieSecure,
 				SameSite: http.SameSiteLaxMode,
 			})
-
-			w.Header().Set("HX-Redirect", "/")
-			return
-
-		default:
-			http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
-			return
 		}
 
-	case parts[0] == "logout":
-		cookie, err := r.Cookie("session_id")
-		if err == nil {
-			err = store.DeleteSession(cookie.Value)
-		}
-		// Clear cookie
-		http.SetCookie(w, &http.Cookie{
-			Name:     "session_id",
-			Value:    "",
-			Path:     "/",
-			MaxAge:   -1,
-			HttpOnly: true,
-			Secure:   false,
-			SameSite: http.SameSiteLaxMode,
-		})
-
-		// HX-Redirect header makes HTMX go there
-		w.Header().Set("HX-Redirect", "/login")
-		w.WriteHeader(http.StatusOK)
-		return
-
-	case parts[0] == "":
-		user, err := store.GetUser(username)
-		if err != nil {
-			log.Printf("panic: user %s info not loaded: %v", username, err)
-			return
-		}
-
-		classes, err := store.GetClassesByUsername(username)
-		if err != nil {
-			log.Printf("fallback: user %s classes not loaded: %v", username, err)
-			classes = []*models.Class{}
-		}
-
-		professor, err := isProfessor(store, username)
-		if err != nil {
-			http.Error(w, "Internal error", http.StatusInternalServerError)
-			return
-		}
-
-		if user.Role == "admin" {
-			fmt.Println("📌 Routed to HandleAdminDefault")
-			admin.HandleAdminDefault(w, r)
-			return
-		}
-
-		render.RenderWithLayout(w, r, home.Home(classes, professor), body.Home)
-		return
-
-	case parts[0] == "calendar":
-		professor, err := isProfessor(store, username)
-		if err != nil {
-			http.Error(w, "Internal error", http.StatusInternalServerError)
-			return
-		}
-
-		fmt.Println("📌 Routed to HandleCalendarStudentDefault")
-		commonUsers.HandleCalendarStudentDefault(store, w, r, username, professor)
-		return
-
-	case isClassValid(store, username, parts[0]):
-		fmt.Println("🔎 Router parts:", parts)
-
-		if len(parts) > 1 {
-			classId, err := strconv.Atoi(parts[0])
-			if err != nil {
-				http.Error(w, "Error with the class id", http.StatusInternalServerError)
-			}
-
-			professor, err := isProfessor(store, username)
-			if err != nil {
-				http.Error(w, "Internal error", http.StatusInternalServerError)
-				return
-			}
-
-			switch parts[1] {
-			case "asignaciones":
-
-				switch len(parts) {
-
-				case 3:
-					switch parts[2] {
-					case "new":
-						fmt.Println("📌 Routed to NewAssignment (professor)")
-						commonUsers.HandleAssignmentNew(store, storage, w, r, classId, professor)
-						return
-
-					case "delete":
-						fmt.Println("📌 Routed to DeleteAssignment (professor)")
-						commonUsers.HandleAssignmentDelete(store, storage, w, r, classId, professor)
-						return
-					}
-
-				case 4:
-					switch parts[3] {
-					case "update":
-						fmt.Println("📌 Routed to UpdateAssignment (professor)")
-						commonUsers.HandleAssignmentUpdate(store, storage, w, r, classId, parts[2], professor)
-						return
-
-					case "submissions":
-						fmt.Println("📌 Routed to HandleAssignmentSubmissions")
-						commonUsers.HandleAssignmentSubmissions(store, w, r, professor)
-						return
-
-					case "details":
-						fmt.Println("📌 Routed to HandleAssignmentDetail")
-						commonUsers.HandleAssignmentDetail(store, w, r, classId, professor)
-						return
-					}
-
-				case 5:
-					if parts[3] == "submission" && parts[4] == "update" {
-						fmt.Println("📌 Routed to HandleAssignmentSubmissionsUpdate")
-						commonUsers.HandleSubmissionUpdate(store, storage, w, r, classId, parts[2], username, professor)
-						return
-					}
-
-					if parts[3] == "submission" {
-						fmt.Println("📌 Routed to HandleAssignmentSubmissions")
-						commonUsers.HandleAssignmentSubmission(store, w, r, username, professor)
-						return
-					}
-
-				case 6:
-					if parts[3] == "submission" && parts[5] == "grade" {
-						fmt.Println("📌 Routed to HandleAssignmentGrade")
-						commonUsers.HandleSubmissionGrade(store, w, r, classId, parts[4], professor)
-						return
-					}
-				}
-
-				fmt.Println("📌 Routed to HandleAssignmentDefault")
-				commonUsers.HandleAssignmentDefault(store, w, r, classId, professor, username)
-				return
-
-			case "entregas":
-
-				fmt.Printf("📌 Routed to HandleSubmissionDefault")
-				commonUsers.HandleSubmissionDefault(store, w, r, classId, professor, username)
-				return
-
-			case "recursos":
-				switch len(parts) {
-				case 4:
-					if parts[2] == "get-asset" {
-						fmt.Printf("📌 Routed to HandleGetAsset")
-						generics.HandleGetAsset(store, storage, w, r, classId, parts[3])
-						return
-					}
-				}
-				fmt.Printf("📌 Routed to HandleAssetsDefault")
-				generics.HandleAssetsDefault(store, w, r, classId, professor)
-				return
-			}
-		}
-		http.NotFound(w, r)
-		return
-
-	case parts[0] == "admin":
-		user, err := store.GetUser(username)
-		if err != nil {
-			log.Printf("panic: user %s info not loaded: %v", username, err)
-			return
-		}
-
-		if user.Role != "admin" {
-			log.Printf("panic: user %s not allowed", username)
-			return
-		}
-
-		switch parts[1] {
-		case "user":
-			switch parts[2] {
-			case "create":
-				switch r.Method {
-				case http.MethodGet:
-					fmt.Printf("📌 Routed to HandleAdminUserCreate")
-					admin.HandleAdminUserCreateDefault(w, r)
-					return
-
-				case http.MethodPost:
-					fmt.Printf("📌 Routed to HandleAdminUserCreatePost")
-					admin.HandleAdminUserCreatePost(store, w, r)
-					return
-				}
-
-			case "modify":
-				if len(parts) >= 4 {
-					switch parts[3] {
-					case "search":
-						fmt.Printf("📌 Routed to HandleAdminUserModifySearch")
-						admin.HandleAdminUserModifySearch(store, w, r)
-						return
-
-					case "reveal-password":
-						fmt.Printf("📌 Routed to HandleAdminUserRevealPassword")
-						admin.HandleAdminUserRevealPassword(store, w, r)
-						return
-
-					case "update":
-						fmt.Printf("📌 Routed to HandleAdminUserModifyUpdate")
-						admin.HandleAdminUserModifyUpdate(store, w, r)
-						return
-
-					case "send-remember-email":
-						fmt.Printf("📌 Routed to HandleAdminUserRememberPassword")
-						admin.HandleAdminUserRememberPassword(store, w, r)
-						return
-
-					case "delete":
-						fmt.Printf("📌 Routed to HandleAdminUserDelete")
-						admin.HandleAdminUserDelete(store, w, r)
-						return
-					}
-				}
-
-				fmt.Printf("📌 Routed to HandleAdminUserModify")
-				admin.HandleAdminUserModifyDefault(w, r)
-				return
-
-			case "search":
-				if len(parts) >= 4 {
-					if parts[3] == "look-up" {
-						fmt.Printf("📌 Routed to HandleAdminUserSearchLookUp")
-						admin.HandleAdminUserSearchLookUp(store, w, r)
-						return
-					}
-				}
-
-				fmt.Printf("📌 Routed to HandleAdminUserSearchDefault")
-				admin.HandleAdminUserSearchDefault(w, r)
-				return
-			}
-
-		case "class":
-			switch parts[2] {
-			case "create":
-				switch r.Method {
-				case http.MethodGet:
-					fmt.Printf("📌 Routed to HandleAdminClassCreateDefault")
-					admin.HandleAdminClassCreateDefault(store, w, r)
-					return
-
-				case http.MethodPost:
-					fmt.Printf("📌 Routed to HandleAdminClassCreatePost")
-					admin.HandleAdminClassCreatePost(store, w, r)
-					return
-				}
-
-			case "modify":
-				if len(parts) >= 4 {
-					switch parts[3] {
-					case "search":
-						fmt.Printf("📌 Routed to HandleAdminClassModifySearch")
-						admin.HandleAdminClassModifySearch(store, w, r)
-						return
-
-					case "update":
-						fmt.Printf("📌 Routed to HandleAdminClassModifyUpdate")
-						admin.HandleAdminClassModifyUpdate(store, w, r)
-						return
-
-					case "delete":
-						fmt.Printf("📌 Routed to HandleAdminClassModifyDelete")
-						admin.HandleAdminClassModifyDelete(store, w, r)
-						return
-					}
-				}
-
-				fmt.Printf("📌 Routed to HandleAdminClassModifyDefault")
-				admin.HandleAdminClassModifyDefault(w, r)
-				return
-
-			case "search":
-				if len(parts) >= 4 {
-					if parts[3] == "look-up" {
-						fmt.Printf("📌 Routed to HandleAdminClassSearchLookUp")
-						admin.HandleAdminClassSearchLookUp(store, w, r)
-						return
-					}
-				}
-
-				fmt.Printf("📌 Routed to HandleAdminClassSearchDefault")
-				admin.HandleAdminClassSearchDefault(store, w, r)
-				return
-			}
-
-		case "subject":
-			switch parts[2] {
-			case "manage":
-				if len(parts) >= 4 {
-					switch parts[3] {
-					case "update":
-						fmt.Printf("📌 Routed to HandleAdminSubjectUpdate")
-						admin.HandleAdminSubjectManagerUpdate(store, w, r)
-						return
-					}
-				}
-
-				fmt.Printf("📌 Routed to HandleAdminSubjectsDefault")
-				admin.HandleAdminSubjectsManagerDefault(store, w, r)
-				return
-
-			case "rename":
-				if len(parts) >= 4 {
-					switch parts[3] {
-					case "update":
-						fmt.Printf("📌 Routed to HandleAdminSubjectRenameUpdate")
-						admin.HandleAdminSubjectRenameUpdate(store, w, r)
-						return
-					}
-				}
-
-				fmt.Printf("📌 Routed to HandleAdminSubjectsDefault")
-				admin.HandleAdminSubjectRenameDefault(store, w, r)
-				return
-			}
-
-		case "asset":
-			switch parts[2] {
-			case "manage":
-				if len(parts) >= 4 {
-					switch parts[3] {
-					case "list":
-						fmt.Printf("📌 Routed to HandleAdminAssetList")
-						admin.HandleAdminAssetList(store, w, r)
-						return
-
-					case "upload":
-						fmt.Printf("📌 Routed to HandleAdminAssetManageUpload")
-						admin.HandleAdminAssetManageUpload(store, storage, w, r)
-						return
-
-					case "delete":
-						fmt.Printf("📌 Routed to HandleAdminAssetManageDelete")
-						admin.HandleAdminAssetManageDelete(store, storage, w, r)
-						return
-
-					case "visibility":
-						if r.Method == http.MethodPost {
-							fmt.Printf("📌 Routed to HandleAdminAssetManageVisibility")
-							admin.HandleAdminAssetManageVisibility(store, w, r)
-							return
-						}
-					}
-				}
-
-				fmt.Printf("📌 Routed to HandleAdminSubjectsDefault")
-				admin.HandleAdminAssetManagerDefault(store, w, r)
-				return
-
-			case "view":
-				fmt.Printf("📌 Routed to HandleAdminAssetView")
-				admin.HandleAdminAssetView(store, storage, w, r)
-				return
-
-			case "refresh":
-				fmt.Printf("📌 Routed to HandleAdminAssetRefresh")
-				admin.HandleAdminAssetRefresh(store, storage, w, r)
+		// Login is exempt from the token check so a browser holding an old
+		// cached login page can still sign in after an upgrade. Login CSRF is
+		// low-impact and the session cookie is SameSite=Lax.
+		if isUnsafeMethod(req.Method) && req.URL.Path != "/login" {
+			provided := req.Header.Get(csrfHeaderName)
+			if provided == "" || subtle.ConstantTimeCompare([]byte(provided), []byte(token)) != 1 {
+				http.Error(w, "Invalid CSRF token", http.StatusForbidden)
 				return
 			}
 		}
 
+		next.ServeHTTP(w, req)
+	})
+}
+
+func isUnsafeMethod(method string) bool {
+	switch method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions:
+		return false
 	default:
-		http.NotFound(w, r)
-		return
+		return true
 	}
+}
+
+func newCSRFToken() (string, error) {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
 }

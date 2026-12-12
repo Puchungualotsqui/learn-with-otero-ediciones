@@ -6,7 +6,8 @@ daisyui = false
 ignore_patterns = [
   "static/css/output.css",
   "**/*_templ.go",
-  "bin/server",
+  "bin/**",
   "data/**",
+  ".env",
   ".git/**"
 ]

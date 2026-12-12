@@ -14,6 +14,7 @@ import (
 	"frontend/templates/components/calendarListStudent"
 	"frontend/templates/components/calendarWrapper"
 	"frontend/templates/components/panelsContent"
+	"frontend/templates/components/swap"
 	"net/http"
 	"sort"
 	"strconv"
@@ -25,7 +26,7 @@ import (
 func HandleCalendarStudentDefault(store *sqlite.Store, w http.ResponseWriter, r *http.Request, username string, professor bool) {
 	fmt.Println("📅 [HandleCalendarStudent] Rendering student calendar")
 
-	now := time.Now()
+	now := helper.NowInLaPaz()
 	month := int(now.Month())
 	year := now.Year()
 
@@ -124,11 +125,11 @@ func HandleCalendarStudentDefault(store *sqlite.Store, w http.ResponseWriter, r 
 		idsInts, _ := helper.StringsToInts(finalClassIds...)
 
 		parts[0] = calendarListProfessor.CalendarListProfessor(finalAssignments, idsInts, finalClassNames)
-		parts[1] = assignmentDetail.AssignmentDetail(nil, true)
-		parts[2] = submissionDetail.SubmissionDetail(nil, "", "", true, true)
+		parts[1] = assignmentDetail.AssignmentDetail(nil, swap.Target)
+		parts[2] = submissionDetail.SubmissionDetail(nil, "", "", true, swap.Target)
 	} else {
 		parts[0] = calendarListStudent.CalendarListStudent(finalAssignments, finalClassIds, username, finalGrades, finalClassNames)
-		parts[1] = assignmentDetail.AssignmentDetail(nil, true)
+		parts[1] = assignmentDetail.AssignmentDetail(nil, swap.Target)
 		parts[2] = submissionEditor.SubmissionEditor(nil, 0, 0, "")
 	}
 

@@ -76,11 +76,34 @@ func (s *Store) GetClass(id int) (*models.Class, error) {
 }
 
 func (s *Store) AddUserToClass(classID int, username string) error {
-	_, err := s.DB.Exec(`
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.Exec(`
 		INSERT OR IGNORE INTO class_users (class_id, username)
 		VALUES (?, ?)
-	`, classID, username)
-	return err
+	`, classID, username); err != nil {
+		return err
+	}
+
+	// A student who joins later still needs a submission row for every
+	// assignment that already exists in the class.
+	if _, err := tx.Exec(`
+		INSERT OR IGNORE INTO submissions (
+			class_id, assignment_id, username, description, submitted_at, grade
+		)
+		SELECT a.class_id, a.id, ?, '', '', ''
+		FROM assignments a
+		JOIN users u ON u.username = ? AND u.role = 'student'
+		WHERE a.class_id = ?
+	`, username, username, classID); err != nil {
+		return err
+	}
+
+	return tx.Commit()
 }
 
 func (s *Store) RemoveUserFromClass(classID int, username string) error {

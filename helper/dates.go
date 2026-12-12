@@ -1,11 +1,33 @@
 package helper
 
 import (
-	"fmt"
 	"frontend/database/models"
 	"sort"
 	"time"
 )
+
+var laPazLocation = func() *time.Location {
+	loc, err := time.LoadLocation("America/La_Paz")
+	if err != nil {
+		// Bolivia has no DST; a fixed offset keeps date logic usable even when
+		// tzdata is unavailable.
+		return time.FixedZone("America/La_Paz", -4*60*60)
+	}
+	return loc
+}()
+
+// LaPazLocation returns the location used for all academic dates.
+func LaPazLocation() *time.Location {
+	return laPazLocation
+}
+
+func NowInLaPaz() time.Time {
+	return time.Now().In(laPazLocation)
+}
+
+func TodayString() string {
+	return NowInLaPaz().Format("02/01/2006")
+}
 
 // DateStatus represents how far we are from a due date.
 type DateStatus struct {
@@ -14,41 +36,30 @@ type DateStatus struct {
 }
 
 // GetDateStatus returns whether a date has passed and how many days remain.
+// Dates are compared as calendar days in La Paz, not as UTC instants.
 func GetDateStatus(dueDate string) (DateStatus, error) {
-	loc, err := time.LoadLocation("America/La_Paz")
+	due, err := time.ParseInLocation("02/01/2006", dueDate, laPazLocation)
 	if err != nil {
 		return DateStatus{}, err
 	}
 
-	due, err := time.ParseInLocation("02/01/2006", dueDate, loc)
-	if err != nil {
-		return DateStatus{}, err
-	}
+	now := NowInLaPaz()
+	dueDay := time.Date(due.Year(), due.Month(), due.Day(), 0, 0, 0, 0, laPazLocation)
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, laPazLocation)
 
-	now := time.Now().In(loc)
-
-	// compare using whole days
-	dueDateOnly := due.Truncate(24 * time.Hour)
-	today := now.Truncate(24 * time.Hour)
-
-	daysLeft := int(dueDateOnly.Sub(today).Hours() / 24)
-	past := today.After(dueDateOnly)
+	daysLeft := int(dueDay.Sub(today).Hours() / 24)
+	past := dueDay.Before(today)
 
 	return DateStatus{Past: past, DaysLeft: daysLeft}, nil
 }
 
-// OrderAssignments sorts assignments in-place from older to newer due dates.
+// OrderAssignments sorts assignments by due date, newest first.
 func OrderAssignments(assignments []*models.Assignment) ([]*models.Assignment, error) {
-	loc, err := time.LoadLocation("America/La_Paz")
-	if err != nil {
-		return nil, fmt.Errorf("error loading location: %w", err)
-	}
-
 	layout := "02/01/2006"
 
 	sort.Slice(assignments, func(i, j int) bool {
-		dateI, errI := time.ParseInLocation(layout, assignments[i].DueDate, loc)
-		dateJ, errJ := time.ParseInLocation(layout, assignments[j].DueDate, loc)
+		dateI, errI := time.ParseInLocation(layout, assignments[i].DueDate, laPazLocation)
+		dateJ, errJ := time.ParseInLocation(layout, assignments[j].DueDate, laPazLocation)
 
 		// handle invalid dates gracefully
 		if errI != nil || errJ != nil {
@@ -59,26 +70,4 @@ func OrderAssignments(assignments []*models.Assignment) ([]*models.Assignment, e
 	})
 
 	return assignments, nil
-}
-
-func RemovePastAssignments(assignments []*models.Assignment) ([]*models.Assignment, error) {
-	n := 0
-	var status DateStatus
-	var err error
-
-	for _, a := range assignments {
-		status, err = GetDateStatus(a.DueDate)
-		if err != nil {
-			fmt.Println("Error filtering")
-		}
-
-		// keep only if NOT past (today or future)
-		if status.Past {
-			assignments[n] = a
-			n++
-		}
-	}
-
-	// Trim the slice (no reallocation)
-	return assignments[:n], nil
 }

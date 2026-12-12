@@ -1,6 +1,7 @@
 package commonUsers
 
 import (
+	"errors"
 	"fmt"
 	"frontend/database/models"
 	"frontend/database/sqlite"
@@ -15,9 +16,12 @@ import (
 	"frontend/templates/components/assignment/submissionDetail"
 	"frontend/templates/components/assignment/submissionEditor"
 	"frontend/templates/components/panelsContent"
+	"frontend/templates/components/swap"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/a-h/templ"
@@ -31,25 +35,19 @@ func HandleSubmissionDefault(
 	professor bool,
 	username string,
 ) {
-	fmt.Println("📥 [HandleSubmissionDefault] Request received")
-
 	if !professor {
-		fmt.Println("Acces denied")
-		http.Error(w, "Acces denied", http.StatusBadRequest)
+		http.Error(w, "Access denied", http.StatusForbidden)
 		return
 	}
 
 	assignments, err := store.ListAssignmentsOfClass(classId)
 	if err != nil {
-		fmt.Println("Error listing assignments:", err)
+		log.Printf("list assignments: %v", err)
 		http.Error(w, "Error listing assignments", http.StatusInternalServerError)
 		return
 	}
 
-	assignments, err = helper.OrderAssignments(assignments)
-	if err != nil {
-		fmt.Println("Error ordering assignments:", err)
-	}
+	assignments, _ = helper.OrderAssignments(assignments)
 
 	render.RenderWithLayout(
 		w, r,
@@ -74,320 +72,256 @@ func HandleSubmissionDefault(
 				"",
 				"",
 				professor,
-				true,
+				swap.Target,
 			),
 		),
 		body.Home,
 	)
 }
 
-func HandleAssignmentSubmissions(store *sqlite.Store, w http.ResponseWriter, r *http.Request, professor bool) {
-	fmt.Println("📥 [HandleAssignmentSubmissions] Request received")
-
-	path := strings.Trim(r.URL.Path, "/")
-	parts := strings.Split(path, "/")
-	helper.PrintArray(parts)
-
+func HandleAssignmentSubmissions(store *sqlite.Store, w http.ResponseWriter, r *http.Request, classId, assignmentId int, professor bool) {
 	if !professor {
-		http.Error(w, "Not allowed", http.StatusBadRequest)
+		http.Error(w, "Not allowed", http.StatusForbidden)
 		return
 	}
 
-	classIdInt, err := strconv.Atoi(parts[0])
+	assignment, err := store.GetAssignment(classId, assignmentId)
 	if err != nil {
-		fmt.Println("! Invalid class Id:", parts[0])
-		http.Error(w, "Invalid class Id", http.StatusBadRequest)
-		return
-	}
-
-	assignmentId, err := strconv.Atoi(parts[2])
-	if err != nil {
-		http.Error(w, "Invalid assignment id", http.StatusBadRequest)
-		return
-	}
-
-	assignment, err := store.GetAssignment(classIdInt, assignmentId)
-	if err != nil {
-		fmt.Printf("Error fetching assignment: %v\n", err)
-		http.Error(w, "Server database error", http.StatusInternalServerError)
+		http.Error(w, "Assignment not found", http.StatusNotFound)
 		return
 	}
 
 	dateStatus, err := helper.GetDateStatus(assignment.DueDate)
 	if err != nil {
-		fmt.Printf("Error calculating date status of assignment: %v\n", err)
 		http.Error(w, "Error calculating date status of assignment", http.StatusInternalServerError)
 		return
 	}
 
 	var submissions []*models.Submission
-	if !dateStatus.Past {
-		assignment = nil
-	} else {
-		submissions, err = store.ListSubmissionsByAssignment(classIdInt, assignmentId)
+	if dateStatus.Past {
+		submissions, err = store.ListSubmissionsByAssignment(classId, assignmentId)
 		if err != nil {
-			fmt.Printf("Error fetching submissions: %v\n", err)
-			http.Error(w, "Server database error", http.StatusInternalServerError)
+			http.Error(w, "Error listing submissions", http.StatusInternalServerError)
 			return
 		}
+	} else {
+		assignment = nil
 	}
 
 	fullNameStudents := make([]string, len(submissions))
 	for i, submission := range submissions {
 		user, err := store.GetUser(submission.Username)
 		if err != nil {
-			fmt.Printf("Error retrieving user %s: %v\n", submission.Username, err)
 			fullNameStudents[i] = submission.Username
 			continue
 		}
 		fullNameStudents[i] = strings.TrimRightFunc(user.FirstName, unicode.IsSpace) + " " + user.LastName
 	}
 
-	fmt.Println("→ Rendering professor submissions list")
 	assignmentDetailProfessor.AssignmentDetailProfessor(
-		classIdInt,
+		classId,
 		assignment,
 		submissions,
 		dateStatus.Past,
 		fullNameStudents,
 	).Render(r.Context(), w)
-	submissionDetail.SubmissionDetail(nil, "", "", false, false).Render(r.Context(), w)
-	fmt.Println("✔ Render complete")
+	submissionDetail.SubmissionDetail(nil, "", "", false, swap.OOB).Render(r.Context(), w)
 }
 
-func HandleAssignmentSubmission(store *sqlite.Store, w http.ResponseWriter, r *http.Request, username string, professor bool) {
-	fmt.Println("📥 [HandleAssignmentSubmission] Request received")
-
-	path := strings.Trim(r.URL.Path, "/")
-	parts := strings.Split(path, "/")
-
-	classIdInt, err := strconv.Atoi(parts[0])
-	if err != nil {
-		fmt.Println("! Invalid class Id:", parts[0])
-		http.Error(w, "Invalid class Id", http.StatusBadRequest)
-		return
-	}
-
-	assignmentIdInt, err := strconv.Atoi(parts[2])
-	if err != nil {
-		http.Error(w, "Invalid assignment id", http.StatusBadRequest)
-		return
-	}
-
-	targetUsername := parts[4]
-
-	fmt.Printf("  > Class: %d | Assignment: %d | Professor: %v\n", classIdInt, assignmentIdInt, professor)
-
-	submission, err := store.GetSubmission(classIdInt, assignmentIdInt, targetUsername)
-	if err != nil {
-		fmt.Printf("Error fetching submission: %v\n", err)
-		http.Error(w, "Server database error", http.StatusInternalServerError)
-		return
-	}
-	fmt.Printf("  ✓ Submission loaded: %+v\n", submission)
-
+func HandleAssignmentSubmission(store *sqlite.Store, w http.ResponseWriter, r *http.Request, classId, assignmentId int, targetUsername, username string, professor bool) {
 	if professor {
-		fmt.Println("  → Rendering professor detail")
+		submission, err := store.GetSubmission(classId, assignmentId, targetUsername)
+		if err != nil {
+			http.Error(w, "Submission not found", http.StatusNotFound)
+			return
+		}
 		submissionDetail.SubmissionDetail(
 			submission,
-			strconv.Itoa(classIdInt),
-			strconv.Itoa(assignmentIdInt),
-			professor,
-			false,
+			strconv.Itoa(classId),
+			strconv.Itoa(assignmentId),
+			true,
+			swap.OOB,
 		).Render(r.Context(), w)
-		fmt.Println("  ✔ Render complete")
 		return
 	}
 
-	if username == targetUsername {
-		fmt.Println("  → Rendering student detail")
-
-		assignment, err := store.GetAssignment(classIdInt, assignmentIdInt)
-		if err != nil {
-			fmt.Printf("Error fetching assignment info: %v\n", err)
-			http.Error(w, "Server database error", http.StatusInternalServerError)
-			return
-		}
-
-		status, err := helper.GetDateStatus(assignment.DueDate)
-		if err != nil {
-			fmt.Printf("Invalid due date: %v\n", err)
-			http.Error(w, "Invalid due date", http.StatusBadRequest)
-			return
-		}
-
-		var detailWindow templ.Component
-		if !status.Past {
-			detailWindow = submissionEditor.SubmissionEditor(submission, classIdInt, assignmentIdInt, assignment.Title)
-		} else {
-			detailWindow = submissionDetail.SubmissionDetail(
-				submission,
-				strconv.Itoa(classIdInt),
-				strconv.Itoa(assignmentIdInt),
-				false,
-				false,
-			)
-		}
-		assignmentDetailWindow := assignmentDetail.AssignmentDetail(assignment, false)
-
-		detailWindow.Render(r.Context(), w)
-		assignmentDetailWindow.Render(r.Context(), w)
-		fmt.Println("  ✔ Render complete")
+	if username != targetUsername {
+		http.Error(w, "Not allowed", http.StatusForbidden)
 		return
 	}
+
+	assignment, err := store.GetAssignment(classId, assignmentId)
+	if err != nil {
+		http.Error(w, "Assignment not found", http.StatusNotFound)
+		return
+	}
+
+	submission, err := store.EnsureSubmission(classId, assignmentId, username)
+	if err != nil {
+		http.Error(w, "Submission not found", http.StatusNotFound)
+		return
+	}
+
+	status, err := helper.GetDateStatus(assignment.DueDate)
+	if err != nil {
+		http.Error(w, "Invalid due date", http.StatusBadRequest)
+		return
+	}
+
+	var detailWindow templ.Component
+	if !status.Past {
+		detailWindow = submissionEditor.SubmissionEditor(submission, classId, assignmentId, assignment.Title)
+	} else {
+		detailWindow = submissionDetail.SubmissionDetail(
+			submission,
+			strconv.Itoa(classId),
+			strconv.Itoa(assignmentId),
+			false,
+			swap.OOB,
+		)
+	}
+	assignmentDetailWindow := assignmentDetail.AssignmentDetail(assignment, swap.OOB)
+
+	detailWindow.Render(r.Context(), w)
+	assignmentDetailWindow.Render(r.Context(), w)
 }
 
-func HandleSubmissionGrade(store *sqlite.Store, w http.ResponseWriter, r *http.Request, classId int, username string, professor bool) {
+func HandleSubmissionGrade(store *sqlite.Store, w http.ResponseWriter, r *http.Request, classId, assignmentId int, targetUsername string, professor bool) {
 	if !professor {
-		fmt.Println("Not allowed")
-		http.Error(w, "Not allowed", http.StatusBadRequest)
-		return
-	}
-
-	path := strings.Trim(r.URL.Path, "/")
-	parts := strings.Split(path, "/")
-
-	assignmentId, err := strconv.Atoi(parts[2])
-	if err != nil {
-		fmt.Printf("Invalid assignment Id: %v\n", err)
-		http.Error(w, "Invalid assignment Id", http.StatusBadRequest)
+		http.Error(w, "Not allowed", http.StatusForbidden)
 		return
 	}
 
 	grade := r.FormValue("grade")
 
-	submission, err := store.GradeSubmission(classId, assignmentId, username, grade)
+	submission, err := store.GradeSubmission(classId, assignmentId, targetUsername, grade)
 	if err != nil {
-		fmt.Printf("Database error grading: %v\n", err)
-		http.Error(w, "Database error grading", http.StatusBadRequest)
+		http.Error(w, "Invalid grade", http.StatusBadRequest)
 		return
 	}
 
 	user, err := store.GetUser(submission.Username)
 	if err != nil {
-		fmt.Printf("Error retrieving user: %v\n", err)
+		http.Error(w, "User not found", http.StatusNotFound)
 		return
 	}
 
 	fullName := strings.TrimRightFunc(user.FirstName, unicode.IsSpace) + " " + user.LastName
 
-	fmt.Println("→ Rendering Student Submission Slot")
 	studentSubmissionSlot.StudentSubmissionSlot(classId, assignmentId, submission, fullName).Render(r.Context(), w)
-	fmt.Println("✔ Render complete")
 }
 
-// HandleSubmissionUpdate updates a submission based on form data (HTMX-friendly)
-func HandleSubmissionUpdate(store *sqlite.Store, storage *storage.B2Storage, w http.ResponseWriter, r *http.Request, classId int, assignmentId, username string, professor bool) {
-	fmt.Println("📥 [HandleSubmissionUpdate] Request received")
-
+// HandleSubmissionUpdate updates a submission based on form data (HTMX-friendly).
+func HandleSubmissionUpdate(store *sqlite.Store, storage *storage.B2Storage, w http.ResponseWriter, r *http.Request, classId, assignmentId int, username string, professor bool) {
 	if professor {
-		http.Error(w, "Not allowed", http.StatusBadRequest)
+		http.Error(w, "Not allowed", http.StatusForbidden)
 		return
 	}
-
-	assignmentIdInt, err := strconv.Atoi(assignmentId)
-	if err != nil {
-		http.Error(w, "Invalid assignment Id", http.StatusBadRequest)
-		return
-	}
-
-	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-
 	if username == "" {
 		http.Error(w, "Missing submission username", http.StatusBadRequest)
 		return
 	}
-	fmt.Printf("👉 Submission Username: %s | Class ID: %d | Assignment ID: %d\n", username, classId, assignmentIdInt)
 
+	assignment, err := store.GetAssignment(classId, assignmentId)
+	if err != nil {
+		http.Error(w, "Assignment not found", http.StatusNotFound)
+		return
+	}
+
+	status, err := helper.GetDateStatus(assignment.DueDate)
+	if err != nil {
+		http.Error(w, "Invalid due date", http.StatusBadRequest)
+		return
+	}
+	if status.Past {
+		http.Error(w, "The submission deadline has passed", http.StatusForbidden)
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, maxUploadSize)
 	if err := r.ParseMultipartForm(32 << 20); err != nil {
-		fmt.Printf("❌ Failed to parse multipart form: %v\n", err)
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			http.Error(w, "Upload too large", http.StatusRequestEntityTooLarge)
+			return
+		}
 		http.Error(w, "Failed to parse form", http.StatusBadRequest)
 		return
 	}
-	fmt.Println("✅ Multipart form parsed successfully")
 
 	description := r.FormValue("description")
 	keep := r.Form["keep[]"]
 	uploads := r.MultipartForm.File["uploads"]
 
-	fmt.Println("👉 Parsed form values:")
-	fmt.Printf("   - Description: %q\n", description)
-	fmt.Printf("   - Keep[]: %+v\n", keep)
-	fmt.Printf("   - Uploads count: %d\n", len(uploads))
-
-	submissionModel, err := store.GetSubmission(classId, assignmentIdInt, username)
-	if err != nil || submissionModel == nil {
-		fmt.Printf("❌ Submission not found for username=%s: %v\n", username, err)
+	submissionModel, err := store.EnsureSubmission(classId, assignmentId, username)
+	if err != nil {
 		http.Error(w, "Submission not found", http.StatusNotFound)
 		return
 	}
-	fmt.Printf("✅ Loaded submission: %+v\n", submissionModel)
 
-	var newContent []string
-	newContent = append(newContent, keep...)
-
-	keepSet := make(map[string]struct{})
-	for _, k := range keep {
-		keepSet[k] = struct{}{}
+	existing := make(map[string]struct{}, len(submissionModel.Content))
+	for _, value := range submissionModel.Content {
+		existing[value] = struct{}{}
 	}
 
+	keepSet := make(map[string]struct{}, len(keep))
+	newContent := make([]string, 0, len(keep)+len(uploads))
+	for _, value := range keep {
+		if _, ok := existing[value]; !ok {
+			continue
+		}
+		if _, duplicate := keepSet[value]; duplicate {
+			continue
+		}
+		keepSet[value] = struct{}{}
+		newContent = append(newContent, value)
+	}
+
+	prefix := fmt.Sprintf("submissions/%d/%d/", classId, assignmentId)
 	for _, oldURL := range submissionModel.Content {
-		if _, ok := keepSet[oldURL]; !ok {
-			if err := storage.DeleteFile(r.Context(), oldURL); err != nil {
-				fmt.Printf("⚠️ failed to delete old file %s: %v\n", oldURL, err)
-			} else {
-				fmt.Printf("🗑 deleted old file %s\n", oldURL)
-			}
+		if _, kept := keepSet[oldURL]; kept {
+			continue
+		}
+		if err := storage.DeleteFileWithin(r.Context(), oldURL, prefix); err != nil {
+			log.Printf("delete submission file %s: %v", oldURL, err)
 		}
 	}
 
+	// Keep each student's uploads in a separate folder so two students can
+	// upload the same filename without overwriting each other.
+	userSegment := helper.StorageSegment(username)
 	for _, f := range uploads {
-		fmt.Printf("⬆️ Uploading file: %s\n", f.Filename)
 		file, err := f.Open()
 		if err != nil {
-			fmt.Printf("❌ Failed to open uploaded file %s: %v\n", f.Filename, err)
 			http.Error(w, "Failed to open uploaded file", http.StatusInternalServerError)
 			return
 		}
 
 		safeName := helper.NormalizeFilename(f.Filename)
-		key := fmt.Sprintf("submissions/%d/%d/%s", classId, assignmentIdInt, safeName)
+		key := fmt.Sprintf("submissions/%d/%d/%s/%s", classId, assignmentId, userSegment, safeName)
 
 		_ = storage.DeleteFile(r.Context(), key)
 
 		fileURL, err := storage.UploadFile(r.Context(), key, file)
+		_ = file.Close()
 		if err != nil {
-			_ = file.Close()
-			fmt.Printf("❌ Failed to upload file %s: %v\n", f.Filename, err)
+			log.Printf("upload submission file %s: %v", f.Filename, err)
 			http.Error(w, "Failed to upload file", http.StatusInternalServerError)
 			return
 		}
-		_ = file.Close()
 
-		fmt.Printf("✅ Uploaded file to %s\n", fileURL)
 		newContent = append(newContent, fileURL)
 	}
 
 	submissionModel.Description = description
 	submissionModel.Content = newContent
-	fmt.Printf("📝 Updated submission model: %+v\n", submissionModel)
+	submissionModel.SubmittedAt = helper.NowInLaPaz().Format(time.RFC3339)
 
-	if err := store.UpsertSubmission(classId, assignmentIdInt, submissionModel); err != nil {
-		fmt.Printf("❌ Failed to save submission: %v\n", err)
+	if err := store.UpsertSubmission(classId, assignmentId, submissionModel); err != nil {
+		log.Printf("save submission: %v", err)
 		http.Error(w, "Failed to save submission", http.StatusInternalServerError)
 		return
 	}
 
-	assignmentModel, err := store.GetAssignment(classId, assignmentIdInt)
-	if err != nil || assignmentModel == nil {
-		fmt.Printf("❌ Failed to load assignment after saving submission: %v\n", err)
-		http.Error(w, "Failed to load assignment", http.StatusInternalServerError)
-		return
-	}
-
-	submissionEditor.SubmissionEditor(submissionModel, classId, assignmentIdInt, assignmentModel.Title).Render(r.Context(), w)
-	fmt.Println("✅ Submission saved successfully")
+	submissionEditor.SubmissionEditor(submissionModel, classId, assignmentId, assignment.Title).Render(r.Context(), w)
 }

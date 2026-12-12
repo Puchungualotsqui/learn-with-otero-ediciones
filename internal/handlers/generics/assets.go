@@ -43,20 +43,25 @@ func HandleAssetsDefault(store *sqlite.Store, w http.ResponseWriter, r *http.Req
 	)
 }
 
-func HandleGetAsset(store *sqlite.Store, storage *storage.B2Storage, w http.ResponseWriter, r *http.Request, classId int, assetName string) {
-	fmt.Println("📥 [HandleGetAsset] Request received")
-
+func HandleGetAsset(store *sqlite.Store, storage *storage.B2Storage, w http.ResponseWriter, r *http.Request, classId int, assetName string, professor bool) {
 	class, err := store.GetClass(classId)
 	if err != nil {
-		fmt.Printf("Error getting class: %v\n", err)
-		http.Error(w, "Error getting class", http.StatusInternalServerError)
+		http.Error(w, "Class not found", http.StatusNotFound)
 		return
 	}
 
 	asset, err := store.GetAsset(class.Subject, class.Grade, assetName)
 	if err != nil {
-		fmt.Printf("Error getting asset: %v\n", err)
-		http.Error(w, "Error getting asset", http.StatusInternalServerError)
+		http.Error(w, "Asset not found", http.StatusNotFound)
+		return
+	}
+
+	if professor && !asset.ProfessorVisibility {
+		http.Error(w, "Asset not found", http.StatusNotFound)
+		return
+	}
+	if !professor && !asset.StudentVisibility {
+		http.Error(w, "Asset not found", http.StatusNotFound)
 		return
 	}
 

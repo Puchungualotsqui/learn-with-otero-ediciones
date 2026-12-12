@@ -10,24 +10,32 @@ import (
 	"time"
 )
 
-// AddWatermarkToPDF adds a random-angled “NO A LA PIRATERIA” watermark
-// diagonally across each page of the PDF and returns the temp output path.
+// AddWatermarkToPDF adds a diagonal “NO A LA PIRATERIA” watermark across the
+// PDF and returns the temporary output path.
 func AddWatermarkToPDF(input io.Reader) (string, error) {
-	// 1. Save original to temp
-	tmpIn, _ := os.CreateTemp("", "input-*.pdf")
-	defer tmpIn.Close()
-	io.Copy(tmpIn, input)
+	tmpIn, err := os.CreateTemp("", "input-*.pdf")
+	if err != nil {
+		return "", fmt.Errorf("create input temp file: %w", err)
+	}
+	tmpName := tmpIn.Name()
+	defer func() {
+		_ = tmpIn.Close()
+		_ = os.Remove(tmpName)
+	}()
 
-	// 2. Define output path
+	if _, err := io.Copy(tmpIn, input); err != nil {
+		return "", fmt.Errorf("copy input PDF: %w", err)
+	}
+	if err := tmpIn.Close(); err != nil {
+		return "", fmt.Errorf("close input PDF: %w", err)
+	}
+
 	outPath := filepath.Join(os.TempDir(), fmt.Sprintf("watermarked-%d.pdf", time.Now().UnixNano()))
 
-	// 3. Execute QPDF
-	// Order is crucial:
-	// qpdf [input] --overlay [overlay-file] --repeat=1 -- [output] --linearize
 	cmd := exec.Command("qpdf",
-		tmpIn.Name(),
+		tmpName,
 		"--overlay", "static/watermark.pdf", "--repeat=1",
-		"--", // This terminates the overlay options
+		"--",
 		outPath,
 		"--linearize",
 	)
@@ -35,15 +43,10 @@ func AddWatermarkToPDF(input io.Reader) (string, error) {
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 
-	fmt.Printf("🎬 [QPDF] Executing multi-page overlay on %s\n", tmpIn.Name())
-	err := cmd.Run()
-	if err != nil {
-		// If it fails again, we catch the exact error message
+	if err := cmd.Run(); err != nil {
+		_ = os.Remove(outPath)
 		return "", fmt.Errorf("qpdf error: %v, stderr: %s", err, stderr.String())
 	}
-
-	// Cleanup original temp
-	os.Remove(tmpIn.Name())
 
 	return outPath, nil
 }

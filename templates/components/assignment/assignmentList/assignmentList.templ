@@ -7,17 +7,17 @@ import (
 	"strconv"
 )
 
-templ AssignmentList(classId int, assignments []*models.Assignment, grades []string, professor, deleteButton bool, username string) {
+templ AssignmentList(classId int, assignments []*models.Assignment, grades []string, professor, canManage bool, username string) {
 	<aside class="bg-white border border-gray-300 shadow rounded-lg p-4
               flex flex-col flex-1 min-h-0 lg:w-1/3">
 
 		<!-- Header -->
 		<div class="flex items-center justify-between mb-4 shrink-0">
 			<h2 class="text-lg font-bold text-gray-900">Asignaciones</h2>
-			if professor && deleteButton {
+			if professor && canManage {
 				<button
 				  class="px-3 py-1 rounded-md text-sm font-semibold bg-red-600 hover:bg-red-700 text-white transition cursor-pointer"
-				  hx-get={"/" + strconv.Itoa(classId) + "/asignaciones/new"}
+				  hx-post={"/" + strconv.Itoa(classId) + "/asignaciones/new"}
 				  hx-target="#assignment-detail"
 				  hx-swap="outerHTML">
 				  + Nueva
@@ -33,7 +33,7 @@ templ AssignmentList(classId int, assignments []*models.Assignment, grades []str
 			} else {
 				for i, a := range assignments {
 					if professor {
-						@assignmentSlotProfessor.AssignmentSlotProfessor(classId, a, deleteButton, "")
+						@assignmentSlotProfessor.AssignmentSlotProfessor(classId, a, canManage, "")
 					} else {
 						@assignmentSlotStudent.AssignmentSlotStudent(classId, a, username, grades[i], "")
 					}

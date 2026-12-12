@@ -85,8 +85,12 @@ func (s *Store) UpsertSubmission(classID, assignmentID int, sub *models.Submissi
 }
 
 func (s *Store) GradeSubmission(classID, assignmentID int, username, grade string) (*models.Submission, error) {
-	if _, err := strconv.Atoi(grade); err != nil {
+	value, err := strconv.Atoi(grade)
+	if err != nil {
 		return nil, fmt.Errorf("invalid grade: %w", err)
+	}
+	if value < 0 || value > 100 {
+		return nil, fmt.Errorf("grade out of range: %d", value)
 	}
 
 	res, err := s.DB.Exec(`

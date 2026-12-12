@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"frontend/database/models"
+	"frontend/helper"
+	"net/url"
 )
 
 templ AdminUserModifyForm(user *models.User, classes []*models.Class) {
@@ -190,7 +192,7 @@ templ AdminUserModifyForm(user *models.User, classes []*models.Class) {
 					<button
 						type="button"
 						class="btn btn-xs bg-red-600 hover:bg-red-700 text-white"
-						hx-get={ "/admin/user/modify/reveal-password?username=" + user.Username }
+						hx-get={ "/admin/user/modify/reveal-password?username=" + url.QueryEscape(user.Username) }
 						hx-prompt="Ingrese la clave de desencriptación:"
 						hx-target="#password-field"
 						hx-swap="outerHTML"
@@ -201,7 +203,7 @@ templ AdminUserModifyForm(user *models.User, classes []*models.Class) {
 					<button
 						type="button"
 						class="btn btn-xs bg-blue-600 hover:bg-blue-700 text-white"
-						hx-post={ "/admin/user/modify/send-remember-email?username=" + user.Username }
+						hx-post={ "/admin/user/modify/send-remember-email?username=" + url.QueryEscape(user.Username) }
 						hx-target="#create-user-feedback"
 						hx-swap="innerHTML"
 					>
@@ -215,7 +217,7 @@ templ AdminUserModifyForm(user *models.User, classes []*models.Class) {
 					type="button"
 					class="btn bg-red-700 hover:bg-red-800 text-white text-sm px-6 border-none"
 					hx-post="/admin/user/modify/delete"
-					hx-vals={ fmt.Sprintf(`{"username":"%s"}`, user.Username) }
+					hx-vals={ string(helper.MustJSON(map[string]string{"username": user.Username})) }
 					hx-target="#create-user-feedback"
 					hx-swap="innerHTML"
 					hx-prompt="Ingrese la contraseña de administrador para confirmar la eliminación"

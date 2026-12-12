@@ -2,12 +2,14 @@ package assignmentDetail
 
 import (
 	"frontend/database/models"
+	"frontend/helper"
+	"frontend/templates/components/swap"
 	"strings"
 )
 
-templ AssignmentDetail(a *models.Assignment, firstLoad bool) {
+templ AssignmentDetail(a *models.Assignment, swapMode swap.Mode) {
 	<section id="assignment-detail"
-		if !firstLoad {hx-swap-oob="true"}
+		if swapMode == swap.OOB {hx-swap-oob="true"}
 		class="flex-1 basis-0 min-h-0 bg-white border border-gray-200 shadow-sm rounded-lg
 			p-4 flex flex-col lg:w-1/3">
 
@@ -49,7 +51,7 @@ templ AssignmentDetail(a *models.Assignment, firstLoad bool) {
 								<ul class="space-y-2">
 									for _, c := range a.Content {
 										<li class="flex items-center justify-between bg-gray-50 border border-gray-200 px-3 py-2 rounded hover:bg-gray-100">
-											<a href={ c } target="_blank" class="truncate text-red-600 hover:underline flex-1">
+											<a href={ helper.SafeURL(c) } target="_blank" rel="noopener noreferrer" class="truncate text-red-600 hover:underline flex-1">
 												📎 { strings.Split(c, "/")[len(strings.Split(c, "/"))-1] }
 											</a>
 										</li>

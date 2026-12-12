@@ -15,17 +15,11 @@ templ AdminAssetManager(subjects []string) {
       <button
         type="button"
         class="btn btn-sm bg-yellow-500 hover:bg-yellow-600 text-black border-none shadow-sm"
-        @click="
-          const pwd = prompt('🔐 Ingrese la contraseña de administrador para continuar:');
-          if (!pwd) return;
-          if (pwd === 'otero2025') {
-            if (confirm('¿Está seguro? Esto volverá a cargar todos los recursos y puede generar costos.')) {
-              htmx.ajax('POST', '/admin/asset/refresh', {target:'#asset-list', swap:'innerHTML'});
-            }
-          } else {
-            alert('Contraseña incorrecta');
-          }
-        "
+        hx-post="/admin/asset/refresh"
+        hx-prompt="Ingrese la contraseña de administrador para continuar:"
+        hx-confirm="¿Está seguro? Esto volverá a cargar todos los recursos y puede generar costos."
+        hx-target="#asset-list"
+        hx-swap="innerHTML"
       >
         Refrescar Recursos
       </button>

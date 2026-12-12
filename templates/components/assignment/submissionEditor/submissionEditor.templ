@@ -3,18 +3,21 @@ package submissionEditor
 import (
 	"encoding/json"
 	"frontend/database/models"
-	"frontend/helper"
 	"strconv"
 )
 
 templ SubmissionEditor(s *models.Submission, classId, assignmentId int, assignmentTitle string) {
 	{{
-		// Build files JSON safely
-		var filesJSON string
-		if s != nil && s.Content != nil {
-			filesJSON = string(helper.Must(json.Marshal(s.Content)))
-		} else {
-			filesJSON = "[]"
+		stateJSON := "{}"
+		if s != nil {
+			payload, _ := json.Marshal(struct {
+				Description string   `json:"description"`
+				Files       []string `json:"files"`
+			}{
+				Description: s.Description,
+				Files:       s.Content,
+			})
+			stateJSON = string(payload)
 		}
 	}}
 
@@ -30,7 +33,8 @@ templ SubmissionEditor(s *models.Submission, classId, assignmentId int, assignme
 				    hx-target="#submission-detail"
 				    hx-swap="outerHTML"
 				    x-data="fileManager()"
-				    x-init={ "originalDescription = `" + s.Description + "`; originalTitle = ''; originalDate = ''; initExisting(" + filesJSON + ");" }
+				    x-init="initFromState(JSON.parse($el.dataset.state))"
+				    data-state={ stateJSON }
 				    @submit="uploading = true; finalizeDeletions()"
 				    @htmx:after-request="resetState()"
 				    class="flex flex-col flex-1 min-h-0 overflow-y-auto px-4"
