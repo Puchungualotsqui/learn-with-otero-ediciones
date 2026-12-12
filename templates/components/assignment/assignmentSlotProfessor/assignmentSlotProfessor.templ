@@ -50,6 +50,9 @@ templ AssignmentSlotProfessor(classId int, a *models.Assignment, canManage bool,
 
 					if canManage {
 						<button
+							type="button"
+							aria-label="Eliminar asignación"
+							title="Eliminar asignación"
 							hx-delete={"/" + strconv.Itoa(classId) + "/asignaciones/delete?id=" + strconv.Itoa(a.Id)}
 							hx-target="closest li"
 							hx-swap="outerHTML"

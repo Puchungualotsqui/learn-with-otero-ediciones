@@ -30,14 +30,14 @@ func CalendarWrapper(month int, monthToDisplay string, year int, body templ.Comp
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section id=\"calendar-wrapper\" class=\"flex flex-col flex-1 h-[calc(100vh-5rem)] bg-white rounded-lg border border-gray-200 shadow-md overflow-hidden\"><!-- Top bar --><div class=\"flex items-center justify-between bg-gray-50 border-b border-gray-200 p-4\"><button class=\"text-gray-600 hover:text-red-600 text-lg font-bold cursor-pointer\" hx-get=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section id=\"calendar-wrapper\" class=\"flex flex-col flex-1 h-[calc(100vh-5rem)] bg-white rounded-lg border border-gray-200 shadow-md overflow-hidden\"><!-- Top bar --><div class=\"flex items-center justify-between bg-gray-50 border-b border-gray-200 p-4\"><button type=\"button\" aria-label=\"Mes anterior\" title=\"Mes anterior\" class=\"text-gray-600 hover:text-red-600 text-lg font-bold cursor-pointer\" hx-get=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var2 string
 		templ_7745c5c3_Var2, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/calendar/?month=" + strconv.Itoa(month-1) + "&year=" + strconv.Itoa(year)).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/calendarWrapper/calendarWrapper.templ`, Line: 16, Col: 87}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/calendarWrapper/calendarWrapper.templ`, Line: 19, Col: 87}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var2)
 		if templ_7745c5c3_Err != nil {
@@ -50,7 +50,7 @@ func CalendarWrapper(month int, monthToDisplay string, year int, body templ.Comp
 		var templ_7745c5c3_Var3 string
 		templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(monthToDisplay)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/calendarWrapper/calendarWrapper.templ`, Line: 24, Col: 20}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/calendarWrapper/calendarWrapper.templ`, Line: 27, Col: 20}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 		if templ_7745c5c3_Err != nil {
@@ -63,20 +63,20 @@ func CalendarWrapper(month int, monthToDisplay string, year int, body templ.Comp
 		var templ_7745c5c3_Var4 string
 		templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(year)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/calendarWrapper/calendarWrapper.templ`, Line: 24, Col: 29}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/calendarWrapper/calendarWrapper.templ`, Line: 27, Col: 29}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</h2><button class=\"text-gray-600 hover:text-red-600 text-lg font-bold cursor-pointer\" hx-get=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</h2><button type=\"button\" aria-label=\"Mes siguiente\" title=\"Mes siguiente\" class=\"text-gray-600 hover:text-red-600 text-lg font-bold cursor-pointer\" hx-get=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var5 string
 		templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/calendar/?month=" + strconv.Itoa(month+1) + "&year=" + strconv.Itoa(year)).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/calendarWrapper/calendarWrapper.templ`, Line: 29, Col: 87}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/calendarWrapper/calendarWrapper.templ`, Line: 35, Col: 87}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
 		if templ_7745c5c3_Err != nil {

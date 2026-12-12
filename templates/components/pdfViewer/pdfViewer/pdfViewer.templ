@@ -23,7 +23,10 @@ templ PdfViewer(currentPDF string, pdfList []*models.Asset, classId string) {
 
 			<div class="overflow-y-auto max-h-[70vh] lg:max-h-[calc(100vh-10rem)]">
 			  <ul class="divide-y divide-gray-200 text-sm">
-			    for _, pdf := range pdfList {
+			    if len(pdfList) == 0 {
+			      <li class="px-4 py-8 text-center text-sm text-gray-400 italic">No hay recursos disponibles.</li>
+			    } else {
+			      for _, pdf := range pdfList {
 			      <li>
 			        <button
 			          hx-get={"/" + classId + "/recursos/get-asset/" + url.PathEscape(pdf.Name)}
@@ -39,6 +42,7 @@ templ PdfViewer(currentPDF string, pdfList []*models.Asset, classId string) {
 			          { pdf.Name }
 			        </button>
 			      </li>
+			      }
 			    }
 			  </ul>
 			</div>

@@ -6,6 +6,7 @@ import (
 )
 
 templ AdminClassSearchResults(classes []*models.Class) {
+	<div class="overflow-x-auto">
 	<table class="table table-sm w-full border text-gray-800">
 		<thead>
 			<tr class="bg-gray-100 text-sm text-gray-700">
@@ -43,4 +44,5 @@ templ AdminClassSearchResults(classes []*models.Class) {
 			}
 		</tbody>
 	</table>
+	</div>
 }

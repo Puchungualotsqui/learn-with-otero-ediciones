@@ -1,17 +1,20 @@
 package home
 
 import (
-	"frontend/templates/components/class"
 	"frontend/database/models"
+	"frontend/templates/components/class"
 )
 
 templ Home(slotsInfo []*models.Class, professor bool) {
-	<!-- Content -->
-	    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-
-	      <!-- Class card -->
-	      for _, item := range slotsInfo {
-			@class.ClassSlot(item, professor)
-     }
-	    </div>
+	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+		if len(slotsInfo) == 0 {
+			<div class="col-span-full bg-white border border-gray-200 rounded-lg shadow-sm p-10 text-center">
+				<p class="text-gray-500">No tienes clases asignadas todavía.</p>
+			</div>
+		} else {
+			for _, item := range slotsInfo {
+				@class.ClassSlot(item, professor)
+			}
+		}
+	</div>
 }

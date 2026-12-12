@@ -69,6 +69,8 @@ templ SubmissionDetail(s *models.Submission, classId, assignmentId string, canGr
 								<div class="flex justify-center items-center space-x-2">
 									<button
 									    type="button"
+									    aria-label="Reducir calificación"
+									    title="Reducir calificación"
 									    class="w-12 h-12 flex items-center justify-center border border-gray-300 rounded-lg text-xl font-bold hover:bg-gray-100 text-gray-700 cursor-pointer"
 									    onclick="this.nextElementSibling.stepDown();
 									             document.getElementById('gradeInput').value=this.nextElementSibling.value;">
@@ -90,6 +92,8 @@ templ SubmissionDetail(s *models.Submission, classId, assignmentId string, canGr
 
 									<button
 									    type="button"
+									    aria-label="Aumentar calificación"
+									    title="Aumentar calificación"
 									    class="w-12 h-12 flex items-center justify-center border border-gray-300 rounded-lg text-xl font-bold hover:bg-gray-100 text-gray-700 cursor-pointer"
 									    onclick="this.previousElementSibling.stepUp();
 									             document.getElementById('gradeInput').value=this.previousElementSibling.value;">

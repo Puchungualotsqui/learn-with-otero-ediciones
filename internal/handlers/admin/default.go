@@ -64,7 +64,7 @@ var options []*dto.AdminOption = []*dto.AdminOption{
 	},
 	&dto.AdminOption{
 		Title:       "Recursos",
-		Description: "Agregar y eliminar materiales y archivos",
+		Description: "Agregar y ocultar materiales y archivos",
 		SubUrl:      "asset",
 		SubOptions: []*dto.AdminSubOptionSlot{
 			&dto.AdminSubOptionSlot{

@@ -42,7 +42,7 @@ templ AdminAssetList(assets []*models.Asset, subject, grade string) {
 
 		<input type="file" name="uploads" x-ref="uploads" class="hidden" multiple>
 
-		<div id="asset-table" class="border border-gray-200 rounded-lg mt-4 overflow-hidden bg-white">
+		<div id="asset-table" class="border border-gray-200 rounded-lg mt-4 overflow-x-auto bg-white">
 		    <table class="w-full border-collapse">
 		        <thead class="bg-gray-100 text-gray-700 text-xs uppercase tracking-wider">
 		            <tr>
@@ -80,6 +80,7 @@ templ AdminAssetList(assets []*models.Asset, subject, grade string) {
 								    <div class="flex items-center justify-center">
 								        <input type="checkbox"
 									       class="checkbox checkbox-error checkbox-sm"
+									       aria-label={ "Visibilidad para estudiantes: " + a.Name }
 									       data-name={ a.Name }
 									       data-subject={ subject }
 									       data-grade={ grade }
@@ -92,6 +93,7 @@ templ AdminAssetList(assets []*models.Asset, subject, grade string) {
 								    <div class="flex items-center justify-center">
 								        <input type="checkbox"
 									       class="checkbox checkbox-error checkbox-sm"
+									       aria-label={ "Visibilidad para profesores: " + a.Name }
 									       data-name={ a.Name }
 									       data-subject={ subject }
 									       data-grade={ grade }
@@ -107,6 +109,8 @@ templ AdminAssetList(assets []*models.Asset, subject, grade string) {
 		                        </td>
 		                        <td class="px-4 py-3 text-center">
 		                            <button type="button"
+		                                    aria-label="Ocultar recurso"
+		                                    title="Ocultar recurso"
 		                                    hx-post="/admin/asset/manage/delete"
 		                                    hx-confirm="¿Ocultar este archivo del listado? El archivo permanece en B2."
 		                                    hx-vals={ string(helper.MustJSON(map[string]string{"name": a.Name, "subject": subject, "grade": grade})) }

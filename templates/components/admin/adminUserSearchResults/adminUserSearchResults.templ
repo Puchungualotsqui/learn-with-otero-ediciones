@@ -6,6 +6,7 @@ import (
 )
 
 templ AdminUserSearchResults(users []*models.User) {
+<div class="overflow-x-auto">
 <table class="table table-sm w-full border text-gray-800">
   <thead>
     <tr class="bg-gray-100 text-sm text-gray-700">
@@ -48,4 +49,5 @@ templ AdminUserSearchResults(users []*models.User) {
     }
   </tbody>
 </table>
+</div>
 }

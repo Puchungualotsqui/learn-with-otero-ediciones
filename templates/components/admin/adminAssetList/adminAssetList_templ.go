@@ -58,7 +58,7 @@ func AdminAssetList(assets []*models.Asset, subject, grade string) templ.Compone
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\"><div class=\"w-full border-2 border-dashed border-gray-300 rounded-lg p-6 text-center text-gray-500 cursor-pointer hover:border-red-400 hover:bg-red-50 transition\" @dragover.prevent @drop.prevent=\"addFiles($event.dataTransfer.files)\" @click=\"$refs.uploadPicker.click()\"><p>Arrastra archivos PDF aquí o haz clic para seleccionarlos</p><input type=\"file\" x-ref=\"uploadPicker\" multiple accept=\"application/pdf\" class=\"hidden\" @change=\"addFiles($event.target.files)\"></div><input type=\"file\" name=\"uploads\" x-ref=\"uploads\" class=\"hidden\" multiple><div id=\"asset-table\" class=\"border border-gray-200 rounded-lg mt-4 overflow-hidden bg-white\"><table class=\"w-full border-collapse\"><thead class=\"bg-gray-100 text-gray-700 text-xs uppercase tracking-wider\"><tr><th class=\"px-4 py-3 text-left font-semibold\">Nombre</th><th class=\"px-2 py-3 text-center font-semibold\">Vis. Estudiante</th><th class=\"px-2 py-3 text-center font-semibold\">Vis. Profesor</th><th class=\"px-4 py-3 text-left font-semibold\">Enlace</th><th class=\"px-4 py-3 text-center font-semibold\">Acciones</th></tr></thead> <tbody class=\"divide-y divide-gray-200\"><template x-for=\"(value, name) in files\" :key=\"name\"><tr class=\"hover:bg-gray-50 transition-colors\" :class=\"{'opacity-50 italic': toDelete[name]}\"><td class=\"px-4 py-3 text-sm truncate max-w-xs\" x-text=\"name\"></td><td colspan=\"2\" class=\"px-4 py-3 text-center text-xs text-gray-400 italic\"><span x-text=\"uploading ? 'Subiendo...' : 'Pendiente de subida'\"></span></td><td class=\"px-4 py-3 text-sm text-gray-400\">-</td><td class=\"px-4 py-3 text-center\"><button type=\"button\" @click=\"markForDeletion(name)\" class=\"text-red-600 hover:text-red-800 text-sm font-medium\">Eliminar</button></td></tr></template>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\"><div class=\"w-full border-2 border-dashed border-gray-300 rounded-lg p-6 text-center text-gray-500 cursor-pointer hover:border-red-400 hover:bg-red-50 transition\" @dragover.prevent @drop.prevent=\"addFiles($event.dataTransfer.files)\" @click=\"$refs.uploadPicker.click()\"><p>Arrastra archivos PDF aquí o haz clic para seleccionarlos</p><input type=\"file\" x-ref=\"uploadPicker\" multiple accept=\"application/pdf\" class=\"hidden\" @change=\"addFiles($event.target.files)\"></div><input type=\"file\" name=\"uploads\" x-ref=\"uploads\" class=\"hidden\" multiple><div id=\"asset-table\" class=\"border border-gray-200 rounded-lg mt-4 overflow-x-auto bg-white\"><table class=\"w-full border-collapse\"><thead class=\"bg-gray-100 text-gray-700 text-xs uppercase tracking-wider\"><tr><th class=\"px-4 py-3 text-left font-semibold\">Nombre</th><th class=\"px-2 py-3 text-center font-semibold\">Vis. Estudiante</th><th class=\"px-2 py-3 text-center font-semibold\">Vis. Profesor</th><th class=\"px-4 py-3 text-left font-semibold\">Enlace</th><th class=\"px-4 py-3 text-center font-semibold\">Acciones</th></tr></thead> <tbody class=\"divide-y divide-gray-200\"><template x-for=\"(value, name) in files\" :key=\"name\"><tr class=\"hover:bg-gray-50 transition-colors\" :class=\"{'opacity-50 italic': toDelete[name]}\"><td class=\"px-4 py-3 text-sm truncate max-w-xs\" x-text=\"name\"></td><td colspan=\"2\" class=\"px-4 py-3 text-center text-xs text-gray-400 italic\"><span x-text=\"uploading ? 'Subiendo...' : 'Pendiente de subida'\"></span></td><td class=\"px-4 py-3 text-sm text-gray-400\">-</td><td class=\"px-4 py-3 text-center\"><button type=\"button\" @click=\"markForDeletion(name)\" class=\"text-red-600 hover:text-red-800 text-sm font-medium\">Eliminar</button></td></tr></template>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -82,87 +82,87 @@ func AdminAssetList(assets []*models.Asset, subject, grade string) templ.Compone
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</td><td class=\"px-2 py-3\"><div class=\"flex items-center justify-center\"><input type=\"checkbox\" class=\"checkbox checkbox-error checkbox-sm\" data-name=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</td><td class=\"px-2 py-3\"><div class=\"flex items-center justify-center\"><input type=\"checkbox\" class=\"checkbox checkbox-error checkbox-sm\" aria-label=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var5 string
-				templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression(a.Name).Resolve(ctx)
+				templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression("Visibilidad para estudiantes: " + a.Name).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/admin/adminAssetList/adminAssetList.templ`, Line: 83, Col: 34}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/admin/adminAssetList/adminAssetList.templ`, Line: 83, Col: 70}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\" data-subject=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\" data-name=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var6 string
-				templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression(subject).Resolve(ctx)
+				templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression(a.Name).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/admin/adminAssetList/adminAssetList.templ`, Line: 84, Col: 38}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/admin/adminAssetList/adminAssetList.templ`, Line: 84, Col: 34}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\" data-grade=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\" data-subject=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var7 string
-				templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression(grade).Resolve(ctx)
+				templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression(subject).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/admin/adminAssetList/adminAssetList.templ`, Line: 85, Col: 34}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/admin/adminAssetList/adminAssetList.templ`, Line: 85, Col: 38}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "\" @change=\"setAssetVisibility($el.dataset.name, $el.dataset.subject, $el.dataset.grade, 'student', $el.checked)\"")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				if a.StudentVisibility {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, " checked")
-					if templ_7745c5c3_Err != nil {
-						return templ_7745c5c3_Err
-					}
-				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "></div></td><td class=\"px-2 py-3\"><div class=\"flex items-center justify-center\"><input type=\"checkbox\" class=\"checkbox checkbox-error checkbox-sm\" data-name=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "\" data-grade=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var8 string
-				templ_7745c5c3_Var8, templ_7745c5c3_Err = templruntime.NewAttributeExpression(a.Name).Resolve(ctx)
+				templ_7745c5c3_Var8, templ_7745c5c3_Err = templruntime.NewAttributeExpression(grade).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/admin/adminAssetList/adminAssetList.templ`, Line: 95, Col: 34}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/admin/adminAssetList/adminAssetList.templ`, Line: 86, Col: 34}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\" data-subject=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "\" @change=\"setAssetVisibility($el.dataset.name, $el.dataset.subject, $el.dataset.grade, 'student', $el.checked)\"")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				if a.StudentVisibility {
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, " checked")
+					if templ_7745c5c3_Err != nil {
+						return templ_7745c5c3_Err
+					}
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "></div></td><td class=\"px-2 py-3\"><div class=\"flex items-center justify-center\"><input type=\"checkbox\" class=\"checkbox checkbox-error checkbox-sm\" aria-label=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var9 string
-				templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.NewAttributeExpression(subject).Resolve(ctx)
+				templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.NewAttributeExpression("Visibilidad para profesores: " + a.Name).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/admin/adminAssetList/adminAssetList.templ`, Line: 96, Col: 38}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/admin/adminAssetList/adminAssetList.templ`, Line: 96, Col: 69}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var9)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "\" data-grade=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "\" data-name=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var10 string
-				templ_7745c5c3_Var10, templ_7745c5c3_Err = templruntime.NewAttributeExpression(grade).Resolve(ctx)
+				templ_7745c5c3_Var10, templ_7745c5c3_Err = templruntime.NewAttributeExpression(a.Name).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/admin/adminAssetList/adminAssetList.templ`, Line: 97, Col: 34}
 				}
@@ -170,49 +170,75 @@ func AdminAssetList(assets []*models.Asset, subject, grade string) templ.Compone
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "\" @change=\"setAssetVisibility($el.dataset.name, $el.dataset.subject, $el.dataset.grade, 'professor', $el.checked)\"")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				if a.ProfessorVisibility {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, " checked")
-					if templ_7745c5c3_Err != nil {
-						return templ_7745c5c3_Err
-					}
-				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "></div></td><td class=\"px-4 py-3 text-sm\"><a hx-get=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "\" data-subject=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var11 string
-				templ_7745c5c3_Var11, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/admin/asset/view?subject=" + url.QueryEscape(subject) + "&grade=" + url.QueryEscape(grade) + "&name=" + url.QueryEscape(a.Name)).Resolve(ctx)
+				templ_7745c5c3_Var11, templ_7745c5c3_Err = templruntime.NewAttributeExpression(subject).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/admin/adminAssetList/adminAssetList.templ`, Line: 104, Col: 171}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/admin/adminAssetList/adminAssetList.templ`, Line: 98, Col: 38}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var11)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\" hx-target=\"#pdf-viewer-frame\" hx-swap=\"outerHTML\" class=\"text-red-600 hover:text-red-800 font-medium underline cursor-pointer\">Ver PDF</a></td><td class=\"px-4 py-3 text-center\"><button type=\"button\" hx-post=\"/admin/asset/manage/delete\" hx-confirm=\"¿Ocultar este archivo del listado? El archivo permanece en B2.\" hx-vals=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "\" data-grade=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var12 string
-				templ_7745c5c3_Var12, templ_7745c5c3_Err = templruntime.NewAttributeExpression(string(helper.MustJSON(map[string]string{"name": a.Name, "subject": subject, "grade": grade}))).Resolve(ctx)
+				templ_7745c5c3_Var12, templ_7745c5c3_Err = templruntime.NewAttributeExpression(grade).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/admin/adminAssetList/adminAssetList.templ`, Line: 112, Col: 142}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/admin/adminAssetList/adminAssetList.templ`, Line: 99, Col: 34}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var12)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "\" hx-target=\"#asset-list\" hx-swap=\"innerHTML\" class=\"p-2 text-gray-400 hover:text-red-600 transition-colors\"><svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke-width=\"2\" stroke=\"currentColor\" class=\"w-5 h-5\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0\"></path></svg></button></td></tr>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\" @change=\"setAssetVisibility($el.dataset.name, $el.dataset.subject, $el.dataset.grade, 'professor', $el.checked)\"")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				if a.ProfessorVisibility {
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, " checked")
+					if templ_7745c5c3_Err != nil {
+						return templ_7745c5c3_Err
+					}
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "></div></td><td class=\"px-4 py-3 text-sm\"><a hx-get=\"")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var13 string
+				templ_7745c5c3_Var13, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/admin/asset/view?subject=" + url.QueryEscape(subject) + "&grade=" + url.QueryEscape(grade) + "&name=" + url.QueryEscape(a.Name)).Resolve(ctx)
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/admin/adminAssetList/adminAssetList.templ`, Line: 106, Col: 171}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var13)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\" hx-target=\"#pdf-viewer-frame\" hx-swap=\"outerHTML\" class=\"text-red-600 hover:text-red-800 font-medium underline cursor-pointer\">Ver PDF</a></td><td class=\"px-4 py-3 text-center\"><button type=\"button\" aria-label=\"Ocultar recurso\" title=\"Ocultar recurso\" hx-post=\"/admin/asset/manage/delete\" hx-confirm=\"¿Ocultar este archivo del listado? El archivo permanece en B2.\" hx-vals=\"")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var14 string
+				templ_7745c5c3_Var14, templ_7745c5c3_Err = templruntime.NewAttributeExpression(string(helper.MustJSON(map[string]string{"name": a.Name, "subject": subject, "grade": grade}))).Resolve(ctx)
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/admin/adminAssetList/adminAssetList.templ`, Line: 116, Col: 142}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var14)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "\" hx-target=\"#asset-list\" hx-swap=\"innerHTML\" class=\"p-2 text-gray-400 hover:text-red-600 transition-colors\"><svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke-width=\"2\" stroke=\"currentColor\" class=\"w-5 h-5\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0\"></path></svg></button></td></tr>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</tbody></table></div><div class=\"flex justify-end pt-4 h-16\"><div x-show=\"uploading\" x-transition class=\"w-full bg-gray-200 rounded-full h-4 mb-4 overflow-hidden relative\"><div id=\"upload-progress-bar\" class=\"bg-red-600 h-full transition-all duration-300 ease-out\" style=\"width: 0%\"></div><div class=\"absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white mix-blend-difference\"><span id=\"upload-progress-text\">0%</span></div></div><button type=\"submit\" x-show=\"isDirty\" x-transition class=\"btn bg-red-600 hover:bg-red-700 text-white px-8 shadow-md\" :disabled=\"uploading\"><span x-text=\"uploading ? 'Subiendo...' : 'Subir Archivos'\"></span></button></div></form></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</tbody></table></div><div class=\"flex justify-end pt-4 h-16\"><div x-show=\"uploading\" x-transition class=\"w-full bg-gray-200 rounded-full h-4 mb-4 overflow-hidden relative\"><div id=\"upload-progress-bar\" class=\"bg-red-600 h-full transition-all duration-300 ease-out\" style=\"width: 0%\"></div><div class=\"absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white mix-blend-difference\"><span id=\"upload-progress-text\">0%</span></div></div><button type=\"submit\" x-show=\"isDirty\" x-transition class=\"btn bg-red-600 hover:bg-red-700 text-white px-8 shadow-md\" :disabled=\"uploading\"><span x-text=\"uploading ? 'Subiendo...' : 'Subir Archivos'\"></span></button></div></form></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

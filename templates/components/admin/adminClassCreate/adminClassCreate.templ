@@ -12,14 +12,13 @@ templ AdminCreateClass(subjects []string) {
 	      hx-target="#create-class-feedback"
 	      hx-swap="outerHTML"
 	      hx-on="htmx:afterSwap: this.reset()"
-	      class="grid grid-cols-1 md:grid-cols-2 gap-4"
+	      class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4"
 	    >
 	      <!-- Nombre -->
-	      <div class="form-control">
-	        <label class="label">
-	          <span class="label-text text-gray-700 font-medium">Nombre</span>
-	        </label>
+	      <div class="flex flex-col">
+	        <label for="create-class-name" class="text-sm font-medium text-gray-700 mb-1">Nombre</label>
 	        <input
+	          id="create-class-name"
 	          type="text"
 	          name="name"
 	          placeholder="Ej: Literatura 4°A"
@@ -31,11 +30,10 @@ templ AdminCreateClass(subjects []string) {
 	      </div>
 
 	      <!-- Asignatura -->
-	      <div class="form-control">
-	        <label class="label">
-	          <span class="label-text text-gray-700 font-medium">Asignatura</span>
-	        </label>
+	      <div class="flex flex-col">
+	        <label for="create-class-subject" class="text-sm font-medium text-gray-700 mb-1">Asignatura</label>
 	        <select
+	          id="create-class-subject"
 	          name="subject"
 	          class="select select-bordered bg-white border-gray-300 text-gray-800
 	                 focus:border-red-400 focus:ring-1 focus:ring-red-400 text-sm"
@@ -49,11 +47,10 @@ templ AdminCreateClass(subjects []string) {
 	      </div>
 
 	      <!-- Descripción -->
-	      <div class="form-control md:col-span-2">
-	        <label class="label">
-	          <span class="label-text text-gray-700 font-medium">Descripción</span>
-	        </label>
+	      <div class="flex flex-col md:col-span-2">
+	        <label for="create-class-description" class="text-sm font-medium text-gray-700 mb-1">Descripción</label>
 	        <textarea
+	          id="create-class-description"
 	          name="description"
 	          placeholder="Ej: Clase con el profe Hugo"
 	          rows="3"
@@ -65,11 +62,10 @@ templ AdminCreateClass(subjects []string) {
 	      </div>
 
 	      <!-- Grado -->
-	      <div class="form-control md:col-span-2">
-	        <label class="label">
-	          <span class="label-text text-gray-700 font-medium">Grado</span>
-	        </label>
+	      <div class="flex flex-col md:col-span-2">
+	        <label for="create-class-grade" class="text-sm font-medium text-gray-700 mb-1">Grado</label>
 	        <select
+	          id="create-class-grade"
 	          name="grade"
 	          class="select select-bordered bg-white border-gray-300 text-gray-800
 	                 focus:border-red-400 focus:ring-1 focus:ring-red-400 text-sm"
