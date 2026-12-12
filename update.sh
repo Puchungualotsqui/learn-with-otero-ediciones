@@ -62,6 +62,18 @@ TARGET="${DEPLOY_USER}@${DEPLOY_HOST}"
 REMOTE_TMP="/tmp/${APP_NAME}-${STAMP}"
 RELEASE_DIR="${APP_DIR}/releases/${STAMP}"
 
+# Reuse one SSH connection for every remote command so the password is asked at
+# most once per run. Works with both password and key authentication.
+SSH_CONTROL_DIR="${TMPDIR:-/tmp}/${APP_NAME}-ssh"
+(umask 077 && mkdir -p "${SSH_CONTROL_DIR}")
+SSH_CONTROL_OPTS=(-o ControlMaster=auto -o ControlPath="${SSH_CONTROL_DIR}/%r@%h:%p" -o ControlPersist=1800)
+ssh() {
+  command ssh "${SSH_CONTROL_OPTS[@]}" "$@"
+}
+RSYNC_RSH="ssh -p ${DEPLOY_PORT} ${SSH_CONTROL_OPTS[*]}"
+cleanup_ssh_master() { ssh -O exit "${TARGET}" >/dev/null 2>&1 || true; }
+trap cleanup_ssh_master EXIT
+
 if [ "${DEPLOY_USER}" = "root" ]; then SUDO=""; else SUDO="sudo "; fi
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
@@ -72,6 +84,22 @@ done
 if [ "${UPDATE_ENV:-0}" = "1" ] && [ ! -f .env ]; then
   fail "UPDATE_ENV=1 requires a local .env"
 fi
+
+echo "==> Connecting to ${TARGET} (the password is asked once)"
+if ! ssh -p "${DEPLOY_PORT}" "${TARGET}" "true"; then
+  fail "could not connect to ${TARGET}; check DEPLOY_HOST/DEPLOY_USER/DEPLOY_PORT and the password or SSH key"
+fi
+echo "    SSH connection established."
+
+echo "==> Verifying systemd service ${SERVICE_NAME}"
+if ! ssh -p "${DEPLOY_PORT}" "${TARGET}" "test -f /etc/systemd/system/${SERVICE_NAME}.service"; then
+  fail "service ${SERVICE_NAME} is not installed on ${DEPLOY_HOST}; run ./deploy.sh first to install it"
+fi
+if ! ssh -p "${DEPLOY_PORT}" "${TARGET}" "systemctl is-enabled --quiet ${SERVICE_NAME}"; then
+  echo "    Service is not enabled; enabling it so it starts on boot."
+  ssh -p "${DEPLOY_PORT}" "${TARGET}" "${SUDO}systemctl enable ${SERVICE_NAME}"
+fi
+echo "    Service is installed and enabled (starts automatically after a reboot)."
 
 if [ -x static/css/tailwindcss ]; then
   ./static/css/tailwindcss -i static/css/input.css -o static/css/output.css >/dev/null
@@ -109,14 +137,15 @@ EOF
 
 echo "==> Uploading release ${STAMP}"
 ssh -p "${DEPLOY_PORT}" "${TARGET}" "rm -rf ${REMOTE_TMP} && mkdir -p ${REMOTE_TMP}"
-rsync -az -e "ssh -p ${DEPLOY_PORT}" bin/goplate "${TARGET}:${REMOTE_TMP}/goplate"
-rsync -az -e "ssh -p ${DEPLOY_PORT}" --delete --exclude 'css/tailwindcss' static/ "${TARGET}:${REMOTE_TMP}/static/"
+rsync -az -e "${RSYNC_RSH}" bin/goplate "${TARGET}:${REMOTE_TMP}/goplate"
+rsync -az -e "${RSYNC_RSH}" --delete --exclude 'css/tailwindcss' static/ "${TARGET}:${REMOTE_TMP}/static/"
 ssh -p "${DEPLOY_PORT}" "${TARGET}" \
-  "${SUDO}rm -rf ${RELEASE_DIR} && ${SUDO}mv ${REMOTE_TMP} ${RELEASE_DIR} && ${SUDO}chown -R ${APP_USER}:${APP_USER} ${RELEASE_DIR}"
+  "${SUDO}mkdir -p ${APP_DIR}/releases && ${SUDO}rm -rf ${RELEASE_DIR} && ${SUDO}mv ${REMOTE_TMP} ${RELEASE_DIR} && ${SUDO}chown -R ${APP_USER}:${APP_USER} ${RELEASE_DIR}"
+echo "    Release uploaded to ${RELEASE_DIR}."
 
 if [ "${UPDATE_ENV:-0}" = "1" ]; then
   echo "==> Updating environment file"
-  scp -P "${DEPLOY_PORT}" .env "${TARGET}:${REMOTE_TMP}.env"
+  scp -P "${DEPLOY_PORT}" "${SSH_CONTROL_OPTS[@]}" .env "${TARGET}:${REMOTE_TMP}.env"
   ssh -p "${DEPLOY_PORT}" "${TARGET}" \
     "${SUDO}install -m 600 -o root -g root ${REMOTE_TMP}.env ${ENV_DIR}/.env && rm -f ${REMOTE_TMP}.env"
 fi
@@ -130,16 +159,27 @@ if ! ssh -p "${DEPLOY_PORT}" "${TARGET}" "${SUDO}systemctl restart ${SERVICE_NAM
   fi
   fail "systemctl restart failed; inspect journalctl -u ${SERVICE_NAME}"
 fi
+echo "    Service restarted."
 
-echo "==> Waiting for health check"
-if ! ssh -p "${DEPLOY_PORT}" "${TARGET}" "curl -fsS --max-time 15 http://127.0.0.1:3000/healthz >/dev/null"; then
-  echo "Health check failed; rolling back." >&2
+echo "==> Waiting for health check (up to 60s)"
+healthy=""
+for attempt in {1..30}; do
+  if ssh -p "${DEPLOY_PORT}" "${TARGET}" "curl -fsS --max-time 2 http://127.0.0.1:3000/healthz >/dev/null 2>&1"; then
+    healthy="yes"
+    break
+  fi
+  sleep 2
+done
+if [ -z "$healthy" ]; then
+  echo "Health check failed; showing service status and logs." >&2
+  ssh -p "${DEPLOY_PORT}" "${TARGET}" "systemctl status ${SERVICE_NAME} --no-pager -l | head -n 40 || true; echo '--- journal ---'; journalctl -u ${SERVICE_NAME} -n 120 --no-pager || true" || true
   if [ -n "${PREVIOUS}" ]; then
+    echo "Rolling back to ${PREVIOUS}." >&2
     ssh -p "${DEPLOY_PORT}" "${TARGET}" \
       "${SUDO}ln -sfn ${PREVIOUS} ${APP_DIR}/current && ${SUDO}systemctl restart ${SERVICE_NAME}" || true
   fi
-  ssh -p "${DEPLOY_PORT}" "${TARGET}" "${SUDO}journalctl -u ${SERVICE_NAME} -n 80 --no-pager" || true
-  fail "update failed"
+  fail "update failed: service did not become healthy"
 fi
+echo "    Service is healthy."
 
 echo "Update complete: ${STAMP}"

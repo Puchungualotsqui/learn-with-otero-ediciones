@@ -16,6 +16,7 @@ set -euo pipefail
 #   PRESERVE_DB=1                   copy the old Docker volume DB if present
 #   FRESH_DB=1                      back up the current DB and start with an empty one
 #   STOP_OLD_DOCKER=1               remove the old "otero-platform" container
+#   CLEAN_OLD=1                     archive old /root app data and remove the old container
 #
 # The script installs qpdf, poppler-utils, sqlite3, curl and rsync, creates the
 # service user, installs a systemd unit, copies the binary and static assets, and
@@ -64,6 +65,18 @@ TARGET="${DEPLOY_USER}@${DEPLOY_HOST}"
 REMOTE_TMP="/tmp/${APP_NAME}-${STAMP}"
 RELEASE_DIR="${APP_DIR}/releases/${STAMP}"
 
+# Reuse one SSH connection for every remote command so the password is asked at
+# most once per run. Works with both password and key authentication.
+SSH_CONTROL_DIR="${TMPDIR:-/tmp}/${APP_NAME}-ssh"
+(umask 077 && mkdir -p "${SSH_CONTROL_DIR}")
+SSH_CONTROL_OPTS=(-o ControlMaster=auto -o ControlPath="${SSH_CONTROL_DIR}/%r@%h:%p" -o ControlPersist=1800)
+ssh() {
+  command ssh "${SSH_CONTROL_OPTS[@]}" "$@"
+}
+RSYNC_RSH="ssh -p ${DEPLOY_PORT} ${SSH_CONTROL_OPTS[*]}"
+cleanup_ssh_master() { ssh -O exit "${TARGET}" >/dev/null 2>&1 || true; }
+trap cleanup_ssh_master EXIT
+
 if [ "${DEPLOY_USER}" = "root" ]; then SUDO=""; else SUDO="sudo "; fi
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
@@ -72,6 +85,12 @@ for cmd in go rsync ssh scp; do
   command -v "$cmd" >/dev/null 2>&1 || fail "missing local command: $cmd"
 done
 [ -f .env ] || fail "missing .env (copy .env-example and fill it in)"
+
+echo "==> Connecting to ${TARGET} (the password is asked once)"
+if ! ssh -p "${DEPLOY_PORT}" "${TARGET}" "true"; then
+  fail "could not connect to ${TARGET}; check DEPLOY_HOST/DEPLOY_USER/DEPLOY_PORT and the password or SSH key"
+fi
+echo "    SSH connection established."
 
 if [ -x static/css/tailwindcss ]; then
   ./static/css/tailwindcss -i static/css/input.css -o static/css/output.css >/dev/null
@@ -112,10 +131,11 @@ EOF
 
 echo "==> Uploading release ${STAMP}"
 ssh -p "${DEPLOY_PORT}" "${TARGET}" "rm -rf ${REMOTE_TMP} && mkdir -p ${REMOTE_TMP}"
-rsync -az -e "ssh -p ${DEPLOY_PORT}" bin/goplate "${TARGET}:${REMOTE_TMP}/goplate"
-rsync -az -e "ssh -p ${DEPLOY_PORT}" --delete --exclude 'css/tailwindcss' static/ "${TARGET}:${REMOTE_TMP}/static/"
+rsync -az -e "${RSYNC_RSH}" bin/goplate "${TARGET}:${REMOTE_TMP}/goplate"
+rsync -az -e "${RSYNC_RSH}" --delete --exclude 'css/tailwindcss' static/ "${TARGET}:${REMOTE_TMP}/static/"
 ssh -p "${DEPLOY_PORT}" "${TARGET}" \
   "${SUDO}rm -rf ${RELEASE_DIR} && ${SUDO}mv ${REMOTE_TMP} ${RELEASE_DIR} && ${SUDO}chown -R ${APP_USER}:${APP_USER} ${RELEASE_DIR}"
+echo "    Release uploaded to ${RELEASE_DIR}."
 
 # Stop an existing service before touching the database.
 ssh -p "${DEPLOY_PORT}" "${TARGET}" \
@@ -149,7 +169,7 @@ EOF
 fi
 
 echo "==> Installing environment file"
-scp -P "${DEPLOY_PORT}" .env "${TARGET}:${REMOTE_TMP}.env"
+scp -P "${DEPLOY_PORT}" "${SSH_CONTROL_OPTS[@]}" .env "${TARGET}:${REMOTE_TMP}.env"
 ssh -p "${DEPLOY_PORT}" "${TARGET}" \
   "${SUDO}install -m 600 -o root -g root ${REMOTE_TMP}.env ${ENV_DIR}/.env && rm -f ${REMOTE_TMP}.env"
 
@@ -171,7 +191,7 @@ Environment=LISTEN_ADDR=127.0.0.1:3000
 Environment=TZ=America/La_Paz
 Environment=TRUST_PROXY=true
 ExecStart=${APP_DIR}/current/goplate
-Restart=on-failure
+Restart=always
 RestartSec=3
 UMask=0077
 NoNewPrivileges=true
@@ -188,11 +208,49 @@ ssh -p "${DEPLOY_PORT}" "${TARGET}" \
 
 ssh -p "${DEPLOY_PORT}" "${TARGET}" \
   "${SUDO}ln -sfn ${RELEASE_DIR} ${APP_DIR}/current && ${SUDO}systemctl daemon-reload && ${SUDO}systemctl enable ${SERVICE_NAME} && ${SUDO}systemctl restart ${SERVICE_NAME}"
+echo "    Service ${SERVICE_NAME} enabled and started."
+if ! ssh -p "${DEPLOY_PORT}" "${TARGET}" "systemctl is-enabled --quiet ${SERVICE_NAME}"; then
+  fail "service ${SERVICE_NAME} is not enabled; it will not start after a reboot"
+fi
+echo "    Service is enabled and will start automatically after a reboot."
 
-echo "==> Waiting for health check"
-if ! ssh -p "${DEPLOY_PORT}" "${TARGET}" "curl -fsS --max-time 15 http://127.0.0.1:3000/healthz >/dev/null"; then
-  ssh -p "${DEPLOY_PORT}" "${TARGET}" "${SUDO}journalctl -u ${SERVICE_NAME} -n 80 --no-pager" || true
+echo "==> Waiting for health check (up to 60s)"
+healthy=""
+for attempt in {1..30}; do
+  if ssh -p "${DEPLOY_PORT}" "${TARGET}" "curl -fsS --max-time 2 http://127.0.0.1:3000/healthz >/dev/null 2>&1"; then
+    healthy="yes"
+    break
+  fi
+  sleep 2
+done
+if [ -z "$healthy" ]; then
+  echo "Health check failed; showing service status and logs." >&2
+  ssh -p "${DEPLOY_PORT}" "${TARGET}" "systemctl status ${SERVICE_NAME} --no-pager -l | head -n 40 || true; echo '--- journal ---'; journalctl -u ${SERVICE_NAME} -n 120 --no-pager || true" || true
   fail "service did not become healthy"
+fi
+echo "    Service is healthy."
+
+if [ "${CLEAN_OLD:-0}" = "1" ]; then
+  echo "==> Archiving legacy data and removing the old Docker container"
+  ssh -p "${DEPLOY_PORT}" "${TARGET}" "bash -s" <<EOF
+set -euo pipefail
+${SUDO}mkdir -p ${DATA_DIR}/backups/legacy-${STAMP}
+if [ -f ${DATA_DIR}/school.sqlite ] && [ -d /root/otero_platform_data ]; then
+  ${SUDO}mv /root/otero_platform_data ${DATA_DIR}/backups/legacy-${STAMP}/root-otero_platform_data
+  echo "    Archived /root/otero_platform_data"
+elif [ -d /root/otero_platform_data ]; then
+  echo "    Left /root/otero_platform_data in place (new database not found)."
+fi
+if [ -d /root/seeded-test-backup ]; then
+  ${SUDO}mv /root/seeded-test-backup ${DATA_DIR}/backups/legacy-${STAMP}/root-seeded-test-backup
+  echo "    Archived /root/seeded-test-backup"
+fi
+if command -v docker >/dev/null 2>&1 && ${SUDO}docker inspect ${APP_NAME} >/dev/null 2>&1; then
+  ${SUDO}docker rm -f ${APP_NAME} >/dev/null 2>&1 || true
+  echo "    Removed old Docker container ${APP_NAME}"
+fi
+EOF
+  echo "    Legacy data archived under ${DATA_DIR}/backups/legacy-${STAMP}."
 fi
 
 echo "Deployment complete."

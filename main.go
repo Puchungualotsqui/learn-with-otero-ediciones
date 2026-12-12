@@ -80,6 +80,7 @@ func main() {
 		slog.Error("storage.init_failed", "error", err)
 		os.Exit(1)
 	}
+	slog.Info("storage.ready")
 
 	dbPath := envOr("DB_PATH", "data/school.sqlite")
 	seedDemo := os.Getenv("SEED_DEMO") == "true"
