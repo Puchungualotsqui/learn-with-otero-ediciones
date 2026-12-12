@@ -1,0 +1,14 @@
+{
+  "name": "otero-platform-e2e",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Browser end-to-end tests for the Otero Ediciones platform",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:debug": "playwright test --debug"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
+  }
+}

@@ -56,6 +56,59 @@ assignments, submissions, resources, and users.
 The `.env` file is ignored by git. Never commit it. `.env-example` documents all
 required keys and is intentionally committed.
 
+## Testing
+
+There are two layers, because they test different failure modes:
+
+- **Go tests** (`testing`, `httptest`) cover routing, authentication, CSRF,
+  rate limiting, database queries, migrations, and server-rendered behavior.
+- **Playwright browser tests** cover what `go test` cannot see: HTMX swaps,
+  Alpine.js, CSP/SRI script loading, CSS/cursor behavior, form interactions, and
+  the actual browser console.
+
+Run the complete suite manually:
+
+```sh
+./tests.sh
+```
+
+The script installs the locked npm dependencies, ensures Chromium is installed,
+runs `go build`, `go vet`, the Go tests, and the Playwright browser suite.
+
+The individual commands are also available:
+
+```sh
+go test -count=1 ./...
+go vet ./...
+```
+
+```sh
+npm ci
+npx playwright install chromium
+npm run test:e2e
+```
+
+`npm run test:e2e:ui` opens the interactive Playwright runner.
+
+The browser suite starts `cmd/testserver`, which creates a temporary SQLite
+database and uses deterministic seed data. It does **not** call B2 or SMTP and
+never touches production. Seed accounts:
+
+- admin: `admin` / `admin-test-password`
+- professor: `prof1` / `password`
+- student: `student1` / `password`
+
+The current browser suite covers login, admin authorization, admin user/class
+creation, the role-select cursor regression, assignment creation, student text
+submission, calendar HTMX navigation, PDF.js 6 rendering, and console/CSP errors.
+Asset upload and B2 integration tests still need a storage fake or a staging B2
+bucket and are the next testing layer to add.
+
+The browser suite is intentionally local-only (it mutates its own temporary DB);
+for a deployed smoke test, use a separate read-only smoke account/test rather
+than running this suite against production. `./tests.sh` is the manual entry
+point for the full suite.
+
 ## Environment variables
 
 | Variable | Purpose |

@@ -35,12 +35,14 @@ templ Layout(body templ.Component) {
 	@body
 	<script>
 	function initFlatpickr() {
-  flatpickr("#due-date", {
+  const input = document.querySelector("#due-date");
+  if (!input) return;
+  flatpickr(input, {
     dateFormat: "d/m/Y",
     altInput: true,
     altFormat: "d/m/Y",
-    defaultDate: document.querySelector("#due-date")?.value || null,
-    locale: flatpickr.l10ns.es,   // ✅ use the loaded Spanish locale
+    defaultDate: input.value || null,
+    locale: flatpickr.l10ns.es,
   });
 }
 
