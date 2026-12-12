@@ -409,3 +409,50 @@ func TestAssetViewerNeverExposesStorageURL(t *testing.T) {
 		t.Fatalf("viewer still exposes the raw PDF stream endpoint: %s", body)
 	}
 }
+
+// TestHomeHidesResourcesTabWithoutVisibleAssets guards the rule that the
+// "Recursos" tab only appears for classes that actually have resources the user
+// can open.
+func TestHomeHidesResourcesTabWithoutVisibleAssets(t *testing.T) {
+	store, app := newTestApp(t)
+
+	if _, err := store.CreateUser("student", "student-pass", "Test", "Student", "student", "School", "1primaria", "s@example.com", "123"); err != nil {
+		t.Fatal(err)
+	}
+	class, err := store.CreateClass("Literature", "Test class", "1primaria", "literatura")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AddUserToClass(class.Id, "student"); err != nil {
+		t.Fatal(err)
+	}
+
+	session, err := store.GenerateSession("student")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	renderHome := func() string {
+		rec := httptest.NewRecorder()
+		app.ServeHTTP(rec, requestWithSession(http.MethodGet, "/", "", session, ""))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+		return rec.Body.String()
+	}
+
+	if strings.Contains(renderHome(), "/recursos") {
+		t.Fatal("home should hide the Recursos tab when the class has no assets")
+	}
+
+	if _, err := store.DB.Exec(`
+		INSERT INTO assets (subject, grade, name, original_name, url, student_visibility, professor_visibility, hidden)
+		VALUES (?, ?, ?, ?, ?, 1, 0, 0)
+	`, "literatura", "1primaria", "Book", "recursos/literatura/1primaria/abc/book.pdf", "https://b2.example.com/file/x/book.pdf"); err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(renderHome(), "/recursos") {
+		t.Fatal("home should show the Recursos tab when the class has a visible asset")
+	}
+}

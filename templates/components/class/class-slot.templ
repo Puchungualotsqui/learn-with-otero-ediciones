@@ -5,7 +5,7 @@ import (
 	"frontend/database/models"
 )
 
-templ ClassSlot(item *models.Class, professor bool) {
+templ ClassSlot(item *models.Class, professor bool, hasResources bool) {
 	<div class="bg-white border border-gray-200 shadow hover:shadow-md transition rounded-lg flex flex-col">
 		<div class="p-5 flex-1">
 			<h2 class="text-lg font-semibold text-gray-900">{ item.Name }</h2>
@@ -21,14 +21,16 @@ templ ClassSlot(item *models.Class, professor bool) {
 				Asignaciones
 			</button>
 
-			<!-- Recursos -->
-			<button
-				hx-get={"/" + strconv.Itoa(item.Id) + "/recursos"}
-				hx-target="#content"
-				hx-push-url="true"
-				class="flex-1 py-2 text-sm text-gray-700 hover:bg-gray-100 transition cursor-pointer">
-				Recursos
-			</button>
+			<!-- Resources tab (only when the class has visible resources) -->
+			if hasResources {
+				<button
+					hx-get={"/" + strconv.Itoa(item.Id) + "/recursos"}
+					hx-target="#content"
+					hx-push-url="true"
+					class="flex-1 py-2 text-sm text-gray-700 hover:bg-gray-100 transition cursor-pointer">
+					Recursos
+				</button>
+			}
 
 			<!-- Entregas (professors only) -->
 			if professor {

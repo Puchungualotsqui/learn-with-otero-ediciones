@@ -5,7 +5,7 @@ import (
 	"frontend/templates/components/class"
 )
 
-templ Home(slotsInfo []*models.Class, professor bool) {
+templ Home(slotsInfo []*models.Class, professor bool, hasResources map[int]bool) {
 	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
 		if len(slotsInfo) == 0 {
 			<div class="col-span-full bg-white border border-gray-200 rounded-lg shadow-sm p-10 text-center">
@@ -13,7 +13,7 @@ templ Home(slotsInfo []*models.Class, professor bool) {
 			</div>
 		} else {
 			for _, item := range slotsInfo {
-				@class.ClassSlot(item, professor)
+				@class.ClassSlot(item, professor, hasResources[item.Id])
 			}
 		}
 	</div>

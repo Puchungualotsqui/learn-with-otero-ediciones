@@ -321,7 +321,19 @@ func (r *Router) handleHome(w http.ResponseWriter, req *http.Request) {
 		classes = []*models.Class{}
 	}
 
-	render.RenderWithLayout(w, req, home.Home(classes, auth.Professor), body.Home)
+	// Hide the "Recursos" tab for classes with nothing visible to this role.
+	hasResources := make(map[int]bool, len(classes))
+	if grades, gradesErr := r.store.VisibleAssetGrades(auth.Professor); gradesErr != nil {
+		telemetry.Error(req.Context(), "home.assets_availability_failed", gradesErr, "username", auth.User.Username)
+	} else {
+		for _, class := range classes {
+			if _, ok := grades[class.Subject+"\x00"+class.Grade]; ok {
+				hasResources[class.Id] = true
+			}
+		}
+	}
+
+	render.RenderWithLayout(w, req, home.Home(classes, auth.Professor, hasResources), body.Home)
 }
 
 func (r *Router) handleCalendar(w http.ResponseWriter, req *http.Request) {

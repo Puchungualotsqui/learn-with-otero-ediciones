@@ -186,6 +186,45 @@ func (s *Store) GetAsset(subject, grade, name string) (*models.Asset, error) {
 	return &a, nil
 }
 
+// VisibleAssetGrades returns the set of subject/grade pairs that have at least
+// one visible, valid (PDF) resource for the given role. It lets the home page
+// hide the "Recursos" tab for classes that have nothing to show.
+func (s *Store) VisibleAssetGrades(professor bool) (map[string]struct{}, error) {
+	flag := 0
+	if professor {
+		flag = 1
+	}
+
+	rows, err := s.DB.Query(`
+		SELECT DISTINCT subject, grade
+		FROM assets
+		WHERE hidden = 0
+		  AND lower(original_name) LIKE '%.pdf'
+		  AND (
+			(? = 1 AND professor_visibility = 1)
+			OR (? = 0 AND student_visibility = 1)
+		  )
+	`, flag, flag)
+	if err != nil {
+		return nil, fmt.Errorf("query visible asset grades: %w", err)
+	}
+	defer rows.Close()
+
+	result := make(map[string]struct{})
+	for rows.Next() {
+		var subject, grade string
+		if err := rows.Scan(&subject, &grade); err != nil {
+			return nil, fmt.Errorf("scan visible asset grade: %w", err)
+		}
+		result[subject+"\x00"+grade] = struct{}{}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate visible asset grades: %w", err)
+	}
+
+	return result, nil
+}
+
 // ArchiveAsset removes an asset from the visible UI without touching the B2
 // object. The metadata name is marked as archived and the row is hidden.
 func (s *Store) ArchiveAsset(subject, grade, name string) error {
