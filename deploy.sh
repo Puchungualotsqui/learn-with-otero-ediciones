@@ -4,7 +4,11 @@ set -euo pipefail
 # First-time deployment.
 #
 # Usage:
-#   DEPLOY_HOST=server.example.com DEPLOY_USER=root ./deploy.sh
+#   ./deploy.sh
+#
+#   DEPLOY_HOST (and optionally DEPLOY_USER/DEPLOY_PORT) are read from .env when
+#   they are not already set in the environment, so they do not need to be typed
+#   on every run.
 #
 # Useful options:
 #   DEPLOY_PORT=22
@@ -18,6 +22,32 @@ set -euo pipefail
 # starts the service on 127.0.0.1:3000. Configure your reverse proxy to point
 # there.
 
+# Read a value from the local .env file, preferring an existing environment
+# value. This lets DEPLOY_HOST/DEPLOY_USER/DEPLOY_PORT live in .env so they do
+# not have to be typed on every deploy.
+read_env() {
+  local key="$1" fallback="${2:-}" line value
+  if [ -n "${!key:-}" ]; then
+    printf '%s' "${!key}"
+    return
+  fi
+  if [ -f .env ]; then
+    line="$(grep -E "^[[:space:]]*${key}[[:space:]]*=" .env | tail -n 1 || true)"
+    if [ -n "$line" ]; then
+      value="${line#*=}"
+      value="${value%$'\r'}"
+      value="$(printf '%s' "$value" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+      case "$value" in
+        \"*\") value="${value#\"}"; value="${value%\"}" ;;
+        \'*\') value="${value#\'}"; value="${value%\'}" ;;
+      esac
+      printf '%s' "$value"
+      return
+    fi
+  fi
+  printf '%s' "$fallback"
+}
+
 APP_NAME="${APP_NAME:-otero-platform}"
 SERVICE_NAME="${SERVICE_NAME:-otero-platform}"
 APP_USER="${APP_USER:-otero}"
@@ -25,9 +55,10 @@ APP_DIR="${APP_DIR:-/opt/otero-platform}"
 DATA_DIR="${DATA_DIR:-/var/lib/otero-platform}"
 ENV_DIR="${ENV_DIR:-/etc/otero-platform}"
 APP_ARCH="${APP_ARCH:-amd64}"
-DEPLOY_HOST="${DEPLOY_HOST:?Set DEPLOY_HOST, for example DEPLOY_HOST=server.example.com}"
-DEPLOY_USER="${DEPLOY_USER:-root}"
-DEPLOY_PORT="${DEPLOY_PORT:-22}"
+DEPLOY_HOST="$(read_env DEPLOY_HOST)"
+DEPLOY_HOST="${DEPLOY_HOST:?Set DEPLOY_HOST in .env (or the environment), for example DEPLOY_HOST=server.example.com}"
+DEPLOY_USER="$(read_env DEPLOY_USER root)"
+DEPLOY_PORT="$(read_env DEPLOY_PORT 22)"
 STAMP="$(date +%Y%m%d%H%M%S)"
 TARGET="${DEPLOY_USER}@${DEPLOY_HOST}"
 REMOTE_TMP="/tmp/${APP_NAME}-${STAMP}"
@@ -54,7 +85,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH="${APP_ARCH}" \
   go build -trimpath -ldflags="-s -w" -o bin/goplate .
 
 echo "==> Preparing remote host ${TARGET}"
-ssh -p "${DEPLOY_PORT}" -o BatchMode=yes "${TARGET}" "bash -s" <<EOF
+ssh -p "${DEPLOY_PORT}" "${TARGET}" "bash -s" <<EOF
 set -euo pipefail
 if ! command -v apt-get >/dev/null 2>&1; then
   echo "This script targets Debian/Ubuntu with systemd." >&2
