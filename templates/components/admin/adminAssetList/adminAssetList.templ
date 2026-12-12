@@ -108,7 +108,7 @@ templ AdminAssetList(assets []*models.Asset, subject, grade string) {
 		                        <td class="px-4 py-3 text-center">
 		                            <button type="button"
 		                                    hx-post="/admin/asset/manage/delete"
-		                                    hx-confirm="¿Estás seguro de eliminar este archivo?"
+		                                    hx-confirm="¿Ocultar este archivo del listado? El archivo permanece en B2."
 		                                    hx-vals={ string(helper.MustJSON(map[string]string{"name": a.Name, "subject": subject, "grade": grade})) }
 		                                    hx-target="#asset-list"
 		                                    hx-swap="innerHTML"

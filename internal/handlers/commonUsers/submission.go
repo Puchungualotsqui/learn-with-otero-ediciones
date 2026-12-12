@@ -7,6 +7,7 @@ import (
 	"frontend/database/sqlite"
 	"frontend/helper"
 	"frontend/internal/render"
+	"frontend/internal/telemetry"
 	"frontend/storage"
 	"frontend/templates/body"
 	"frontend/templates/components/assignment/assignmentDetail"
@@ -17,7 +18,6 @@ import (
 	"frontend/templates/components/assignment/submissionEditor"
 	"frontend/templates/components/panelsContent"
 	"frontend/templates/components/swap"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -42,7 +42,7 @@ func HandleSubmissionDefault(
 
 	assignments, err := store.ListAssignmentsOfClass(classId)
 	if err != nil {
-		log.Printf("list assignments: %v", err)
+		telemetry.Error(r.Context(), "submissions.list_assignments_failed", err, "class_id", classId)
 		http.Error(w, "Error listing assignments", http.StatusInternalServerError)
 		return
 	}
@@ -93,6 +93,8 @@ func HandleAssignmentSubmissions(store *sqlite.Store, w http.ResponseWriter, r *
 
 	dateStatus, err := helper.GetDateStatus(assignment.DueDate)
 	if err != nil {
+		telemetry.Error(r.Context(), "submissions.date_status_failed", err,
+			"class_id", classId, "assignment_id", assignmentId)
 		http.Error(w, "Error calculating date status of assignment", http.StatusInternalServerError)
 		return
 	}
@@ -101,6 +103,8 @@ func HandleAssignmentSubmissions(store *sqlite.Store, w http.ResponseWriter, r *
 	if dateStatus.Past {
 		submissions, err = store.ListSubmissionsByAssignment(classId, assignmentId)
 		if err != nil {
+			telemetry.Error(r.Context(), "submissions.list_failed", err,
+				"class_id", classId, "assignment_id", assignmentId)
 			http.Error(w, "Error listing submissions", http.StatusInternalServerError)
 			return
 		}
@@ -108,14 +112,23 @@ func HandleAssignmentSubmissions(store *sqlite.Store, w http.ResponseWriter, r *
 		assignment = nil
 	}
 
+	usernames := make([]string, len(submissions))
+	for i, submission := range submissions {
+		usernames[i] = submission.Username
+	}
+	namesByUsername, err := store.GetUserDisplayNames(usernames)
+	if err != nil {
+		telemetry.Error(r.Context(), "submissions.names_load_failed", err,
+			"class_id", classId, "assignment_id", assignmentId)
+		namesByUsername = map[string]string{}
+	}
 	fullNameStudents := make([]string, len(submissions))
 	for i, submission := range submissions {
-		user, err := store.GetUser(submission.Username)
-		if err != nil {
+		if name := namesByUsername[submission.Username]; name != "" {
+			fullNameStudents[i] = name
+		} else {
 			fullNameStudents[i] = submission.Username
-			continue
 		}
-		fullNameStudents[i] = strings.TrimRightFunc(user.FirstName, unicode.IsSpace) + " " + user.LastName
 	}
 
 	assignmentDetailProfessor.AssignmentDetailProfessor(
@@ -196,6 +209,9 @@ func HandleSubmissionGrade(store *sqlite.Store, w http.ResponseWriter, r *http.R
 
 	submission, err := store.GradeSubmission(classId, assignmentId, targetUsername, grade)
 	if err != nil {
+		telemetry.Event(r.Context(), "submission.grade_rejected",
+			"class_id", classId, "assignment_id", assignmentId,
+			"student", targetUsername, "grade", grade)
 		http.Error(w, "Invalid grade", http.StatusBadRequest)
 		return
 	}
@@ -207,6 +223,10 @@ func HandleSubmissionGrade(store *sqlite.Store, w http.ResponseWriter, r *http.R
 	}
 
 	fullName := strings.TrimRightFunc(user.FirstName, unicode.IsSpace) + " " + user.LastName
+
+	telemetry.Event(r.Context(), "submission.graded",
+		"class_id", classId, "assignment_id", assignmentId,
+		"student", submission.Username, "grade", submission.Grade)
 
 	studentSubmissionSlot.StudentSubmissionSlot(classId, assignmentId, submission, fullName).Render(r.Context(), w)
 }
@@ -234,6 +254,8 @@ func HandleSubmissionUpdate(store *sqlite.Store, storage *storage.B2Storage, w h
 		return
 	}
 	if status.Past {
+		telemetry.Event(r.Context(), "submission.update_denied_deadline",
+			"class_id", classId, "assignment_id", assignmentId)
 		http.Error(w, "The submission deadline has passed", http.StatusForbidden)
 		return
 	}
@@ -277,16 +299,6 @@ func HandleSubmissionUpdate(store *sqlite.Store, storage *storage.B2Storage, w h
 		newContent = append(newContent, value)
 	}
 
-	prefix := fmt.Sprintf("submissions/%d/%d/", classId, assignmentId)
-	for _, oldURL := range submissionModel.Content {
-		if _, kept := keepSet[oldURL]; kept {
-			continue
-		}
-		if err := storage.DeleteFileWithin(r.Context(), oldURL, prefix); err != nil {
-			log.Printf("delete submission file %s: %v", oldURL, err)
-		}
-	}
-
 	// Keep each student's uploads in a separate folder so two students can
 	// upload the same filename without overwriting each other.
 	userSegment := helper.StorageSegment(username)
@@ -298,14 +310,13 @@ func HandleSubmissionUpdate(store *sqlite.Store, storage *storage.B2Storage, w h
 		}
 
 		safeName := helper.NormalizeFilename(f.Filename)
-		key := fmt.Sprintf("submissions/%d/%d/%s/%s", classId, assignmentId, userSegment, safeName)
-
-		_ = storage.DeleteFile(r.Context(), key)
+		key := fmt.Sprintf("submissions/%d/%d/%s/%s/%s", classId, assignmentId, userSegment, helper.UniqueStorageSegment(), safeName)
 
 		fileURL, err := storage.UploadFile(r.Context(), key, file)
 		_ = file.Close()
 		if err != nil {
-			log.Printf("upload submission file %s: %v", f.Filename, err)
+			telemetry.Error(r.Context(), "submission.file_upload_failed", err,
+				"class_id", classId, "assignment_id", assignmentId, "file_name", f.Filename)
 			http.Error(w, "Failed to upload file", http.StatusInternalServerError)
 			return
 		}
@@ -318,10 +329,19 @@ func HandleSubmissionUpdate(store *sqlite.Store, storage *storage.B2Storage, w h
 	submissionModel.SubmittedAt = helper.NowInLaPaz().Format(time.RFC3339)
 
 	if err := store.UpsertSubmission(classId, assignmentId, submissionModel); err != nil {
-		log.Printf("save submission: %v", err)
+		telemetry.Error(r.Context(), "submission.update_failed", err,
+			"class_id", classId, "assignment_id", assignmentId)
 		http.Error(w, "Failed to save submission", http.StatusInternalServerError)
 		return
 	}
+
+	telemetry.Event(r.Context(), "submission.updated",
+		"class_id", classId,
+		"assignment_id", assignmentId,
+		"content_count", len(newContent),
+		"uploaded", len(uploads),
+		"has_description", description != "",
+	)
 
 	submissionEditor.SubmissionEditor(submissionModel, classId, assignmentId, assignment.Title).Render(r.Context(), w)
 }

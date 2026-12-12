@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"frontend/database/models"
 	"strconv"
+	"strings"
 )
 
 func (s *Store) GetSubmission(classID, assignmentID int, username string) (*models.Submission, error) {
@@ -142,31 +143,107 @@ func (s *Store) ListSubmissionsByAssignment(classID, assignmentID int) ([]*model
 	}
 	rows.Close()
 
-	for _, sub := range submissions {
-		contentRows, err := s.DB.Query(`
-			SELECT value
-			FROM submission_content
-			WHERE class_id = ? AND assignment_id = ? AND username = ?
-			ORDER BY idx ASC
-		`, classID, assignmentID, sub.Username)
-		if err != nil {
-			return nil, fmt.Errorf("query submission content: %w", err)
-		}
+	if len(submissions) == 0 {
+		return submissions, nil
+	}
 
-		for contentRows.Next() {
-			var value string
-			if err := contentRows.Scan(&value); err != nil {
-				contentRows.Close()
-				return nil, fmt.Errorf("scan submission content: %w", err)
-			}
-			sub.Content = append(sub.Content, value)
+	contentRows, err := s.DB.Query(`
+		SELECT username, value
+		FROM submission_content
+		WHERE class_id = ? AND assignment_id = ?
+		ORDER BY username ASC, idx ASC
+	`, classID, assignmentID)
+	if err != nil {
+		return nil, fmt.Errorf("query submission content: %w", err)
+	}
+	defer contentRows.Close()
+
+	contentByUser := make(map[string][]string, len(submissions))
+	for contentRows.Next() {
+		var username, value string
+		if err := contentRows.Scan(&username, &value); err != nil {
+			return nil, fmt.Errorf("scan submission content: %w", err)
 		}
-		if err := contentRows.Err(); err != nil {
-			contentRows.Close()
-			return nil, fmt.Errorf("iterate submission content: %w", err)
+		contentByUser[username] = append(contentByUser[username], value)
+	}
+	if err := contentRows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate submission content: %w", err)
+	}
+
+	for _, sub := range submissions {
+		if content, ok := contentByUser[sub.Username]; ok {
+			sub.Content = content
 		}
-		contentRows.Close()
 	}
 
 	return submissions, nil
+}
+
+// ListGradesForUser returns assignment_id -> grade for one class.
+func (s *Store) ListGradesForUser(classID int, username string) (map[int]string, error) {
+	rows, err := s.DB.Query(`
+		SELECT assignment_id, grade
+		FROM submissions
+		WHERE class_id = ? AND username = ?
+	`, classID, username)
+	if err != nil {
+		return nil, fmt.Errorf("list user grades: %w", err)
+	}
+	defer rows.Close()
+
+	grades := make(map[int]string)
+	for rows.Next() {
+		var assignmentID int
+		var grade string
+		if err := rows.Scan(&assignmentID, &grade); err != nil {
+			return nil, fmt.Errorf("scan user grade: %w", err)
+		}
+		grades[assignmentID] = grade
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate user grades: %w", err)
+	}
+	return grades, nil
+}
+
+// ListGradesForUserInClasses returns class_id -> assignment_id -> grade.
+func (s *Store) ListGradesForUserInClasses(classIDs []int, username string) (map[int]map[int]string, error) {
+	grades := make(map[int]map[int]string)
+	if len(classIDs) == 0 {
+		return grades, nil
+	}
+
+	placeholders := make([]string, len(classIDs))
+	args := make([]any, 0, len(classIDs)+1)
+	args = append(args, username)
+	for i, classID := range classIDs {
+		placeholders[i] = "?"
+		args = append(args, classID)
+	}
+
+	rows, err := s.DB.Query(`
+		SELECT class_id, assignment_id, grade
+		FROM submissions
+		WHERE username = ? AND class_id IN (`+strings.Join(placeholders, ",")+`)
+	`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list user grades by class: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var classID, assignmentID int
+		var grade string
+		if err := rows.Scan(&classID, &assignmentID, &grade); err != nil {
+			return nil, fmt.Errorf("scan user grade by class: %w", err)
+		}
+		if grades[classID] == nil {
+			grades[classID] = make(map[int]string)
+		}
+		grades[classID][assignmentID] = grade
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate user grades by class: %w", err)
+	}
+	return grades, nil
 }

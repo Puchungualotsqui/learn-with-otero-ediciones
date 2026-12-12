@@ -11,9 +11,15 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func newTestApp(t *testing.T) (*sqlite.Store, http.Handler) {
+	t.Helper()
+	return newTestAppWithOptions(t, router.Options{})
+}
+
+func newTestAppWithOptions(t *testing.T, opts router.Options) (*sqlite.Store, http.Handler) {
 	t.Helper()
 	t.Setenv("ENC_KEY", strings.Repeat("k", 32))
 	t.Setenv("ADMIN_PASSWORD", "admin-test-password")
@@ -24,7 +30,7 @@ func newTestApp(t *testing.T) (*sqlite.Store, http.Handler) {
 	}
 	t.Cleanup(func() { _ = store.Close() })
 
-	return store, router.New(store, (*storage.B2Storage)(nil), router.Options{})
+	return store, router.New(store, (*storage.B2Storage)(nil), opts)
 }
 
 func csrfTokenFrom(t *testing.T, handler http.Handler) (string, *http.Cookie) {
@@ -60,6 +66,30 @@ func itoa(value int) string {
 	return strconv.Itoa(value)
 }
 
+func TestSecurityHeadersAndRequestID(t *testing.T) {
+	_, app := newTestApp(t)
+
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/login", nil))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	if rec.Header().Get("X-Request-ID") == "" {
+		t.Fatal("missing request id header")
+	}
+	csp := rec.Header().Get("Content-Security-Policy")
+	if !strings.Contains(csp, "default-src 'self'") || !strings.Contains(csp, "frame-ancestors 'none'") {
+		t.Fatalf("unexpected CSP: %q", csp)
+	}
+	if strings.Contains(csp, "unpkg.com") || strings.Contains(csp, "cdn.jsdelivr.net") {
+		t.Fatalf("CSP still allows external script CDNs: %q", csp)
+	}
+	if rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatal("missing nosniff header")
+	}
+}
+
 func TestUnauthenticatedRedirectsToLogin(t *testing.T) {
 	_, app := newTestApp(t)
 
@@ -87,6 +117,32 @@ func TestHTMXUnauthenticatedRequestRedirects(t *testing.T) {
 	}
 	if redirect := rec.Header().Get("HX-Redirect"); redirect != "/login" {
 		t.Fatalf("expected HX-Redirect /login, got %q", redirect)
+	}
+}
+
+func TestLoginRateLimitBlocksRepeatedFailures(t *testing.T) {
+	store, app := newTestAppWithOptions(t, router.Options{
+		LoginMaxAttempts: 1,
+		LoginWindow:      time.Minute,
+		LoginBlock:       time.Minute,
+	})
+
+	if _, err := store.CreateUser("student", "correct-password", "Test", "Student", "student", "School", "1primaria", "s@example.com", "123"); err != nil {
+		t.Fatal(err)
+	}
+
+	first := url.Values{"username": {"student"}, "password": {"wrong"}}
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, requestWithSession(http.MethodPost, "/login", first.Encode(), "", ""))
+	if !strings.Contains(rec.Body.String(), "incorrectos") {
+		t.Fatalf("expected generic login error, got %q", rec.Body.String())
+	}
+
+	second := url.Values{"username": {"student"}, "password": {"correct-password"}}
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, requestWithSession(http.MethodPost, "/login", second.Encode(), "", ""))
+	if !strings.Contains(rec.Body.String(), "Demasiados intentos") {
+		t.Fatalf("expected rate-limit message, got %q", rec.Body.String())
 	}
 }
 

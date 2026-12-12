@@ -1,11 +1,11 @@
 package commonUsers
 
 import (
-	"fmt"
 	"frontend/database/models"
 	"frontend/database/sqlite"
 	"frontend/helper"
 	"frontend/internal/render"
+	"frontend/internal/telemetry"
 	"frontend/templates/body"
 	"frontend/templates/components/assignment/assignmentDetail"
 	"frontend/templates/components/assignment/submissionDetail"
@@ -24,7 +24,6 @@ import (
 )
 
 func HandleCalendarStudentDefault(store *sqlite.Store, w http.ResponseWriter, r *http.Request, username string, professor bool) {
-	fmt.Println("📅 [HandleCalendarStudent] Rendering student calendar")
 
 	now := helper.NowInLaPaz()
 	month := int(now.Month())
@@ -47,7 +46,31 @@ func HandleCalendarStudentDefault(store *sqlite.Store, w http.ResponseWriter, r 
 
 	user, err := store.GetUser(username)
 	if err != nil {
+		telemetry.Error(r.Context(), "calendar.user_load_failed", err)
 		http.Error(w, "User not found", http.StatusInternalServerError)
+		return
+	}
+
+	classesByID, err := store.GetClassesByIDs(user.Classes)
+	if err != nil {
+		telemetry.Error(r.Context(), "calendar.classes_load_failed", err)
+		http.Error(w, "Error fetching classes", http.StatusInternalServerError)
+		return
+	}
+
+	gradesByClass := map[int]map[int]string{}
+	if !professor {
+		gradesByClass, err = store.ListGradesForUserInClasses(user.Classes, username)
+		if err != nil {
+			telemetry.Error(r.Context(), "calendar.grades_load_failed", err)
+			gradesByClass = map[int]map[int]string{}
+		}
+	}
+
+	assignmentsByClass, err := store.ListAssignmentsForClasses(user.Classes)
+	if err != nil {
+		telemetry.Error(r.Context(), "calendar.assignments_load_failed", err)
+		http.Error(w, "Error fetching assignments", http.StatusInternalServerError)
 		return
 	}
 
@@ -61,16 +84,11 @@ func HandleCalendarStudentDefault(store *sqlite.Store, w http.ResponseWriter, r 
 	bundles := make([]AssignmentBundle, 0)
 
 	for _, classID := range user.Classes {
-		assignments, err := store.ListAssignmentsOfClass(classID)
-		if err != nil {
-			http.Error(w, "Error fetching assignments", http.StatusInternalServerError)
-			return
-		}
+		assignments := assignmentsByClass[classID]
 
-		classModel, err := store.GetClass(classID)
-		if err != nil {
-			http.Error(w, "Error fetching classes", http.StatusInternalServerError)
-			return
+		classModel, ok := classesByID[classID]
+		if !ok {
+			continue
 		}
 
 		for _, a := range assignments {
@@ -88,9 +106,8 @@ func HandleCalendarStudentDefault(store *sqlite.Store, w http.ResponseWriter, r 
 			}
 
 			gradeValue := ""
-			submission, err := store.GetSubmission(classID, a.Id, username)
-			if err == nil && submission != nil {
-				gradeValue = submission.Grade
+			if gradesByClass[classID] != nil {
+				gradeValue = gradesByClass[classID][a.Id]
 			}
 
 			bundles = append(bundles, AssignmentBundle{

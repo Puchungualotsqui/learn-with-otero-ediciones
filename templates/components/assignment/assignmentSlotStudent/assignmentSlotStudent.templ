@@ -1,7 +1,6 @@
 package assignmentSlotStudent
 
 import (
-	"fmt"
 	"frontend/database/models"
 	"frontend/helper"
 	"net/url"
@@ -10,10 +9,7 @@ import (
 
 templ AssignmentSlotStudent(classId int, a *models.Assignment, username, grade, className string) {
 	{{
-		status, err := helper.GetDateStatus(a.DueDate)
-		if err != nil {
-			fmt.Println("error getting date status:", err)
-		}
+		status, _ := helper.GetDateStatus(a.DueDate)
 
 		// Grade badge color
 		gradeClass := "px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-500"

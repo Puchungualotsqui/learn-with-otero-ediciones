@@ -3,27 +3,51 @@ package mail
 import (
 	"encoding/base64"
 	"fmt"
+	"net"
 	"net/smtp"
 	"os"
 )
 
 const (
-	smtpHost          = "smtp.mail.yahoo.com"
-	smtpPort          = "587"
 	registeredSubject = "Bienvenido a Aprendiendo con Otero Ediciones"
 	rememberSubject   = "Recuperación de contraseña - Otero Ediciones"
 )
 
-// SendWelcomeEmail sends the initial registration email
-func SendWelcomeEmail(toEmail, username, fullName, password string) error {
-	from := os.Getenv("EMAIL_FROM")
-	appPass := os.Getenv("EMAIL_PASSWORD")
+type smtpConfig struct {
+	host     string
+	addr     string
+	from     string
+	password string
+}
 
-	if from == "" || appPass == "" {
-		return fmt.Errorf("email configuration missing in environment")
+func loadSMTPConfig() (smtpConfig, error) {
+	host := os.Getenv("SMTP_HOST")
+	port := os.Getenv("SMTP_PORT")
+	from := os.Getenv("EMAIL_FROM")
+	password := os.Getenv("EMAIL_PASSWORD")
+
+	if host == "" || from == "" || password == "" {
+		return smtpConfig{}, fmt.Errorf("email configuration missing: SMTP_HOST, EMAIL_FROM and EMAIL_PASSWORD are required")
+	}
+	if port == "" {
+		port = "587"
 	}
 
-	// RFC 1342 Encoding for Subject accents
+	return smtpConfig{
+		host:     host,
+		addr:     net.JoinHostPort(host, port),
+		from:     from,
+		password: password,
+	}, nil
+}
+
+// SendWelcomeEmail sends the initial registration email.
+func SendWelcomeEmail(toEmail, username, fullName, password string) error {
+	cfg, err := loadSMTPConfig()
+	if err != nil {
+		return err
+	}
+
 	utf8Subject := fmt.Sprintf("=?UTF-8?B?%s?=", base64.StdEncoding.EncodeToString([]byte(registeredSubject)))
 
 	body := fmt.Sprintf(
@@ -36,17 +60,15 @@ func SendWelcomeEmail(toEmail, username, fullName, password string) error {
 
 	message := []byte("Subject: " + utf8Subject + "\r\n" +
 		"To: " + toEmail + "\r\n" +
-		"From: " + from + "\r\n" +
+		"From: " + cfg.from + "\r\n" +
 		"MIME-version: 1.0;\r\n" +
 		"Content-Type: text/plain; charset=\"UTF-8\";\r\n" +
 		"Content-Transfer-Encoding: 8bit;\r\n" +
 		"\r\n" +
 		body)
 
-	auth := smtp.PlainAuth("", from, appPass, smtpHost)
-
-	err := smtp.SendMail(smtpHost+":"+smtpPort, auth, from, []string{toEmail}, message)
-	if err != nil {
+	auth := smtp.PlainAuth("", cfg.from, cfg.password, cfg.host)
+	if err := smtp.SendMail(cfg.addr, auth, cfg.from, []string{toEmail}, message); err != nil {
 		return fmt.Errorf("failed to send welcome email: %w", err)
 	}
 
@@ -54,14 +76,11 @@ func SendWelcomeEmail(toEmail, username, fullName, password string) error {
 }
 
 func SendRememberPasswordEmail(toEmail, username, fullName, plainPassword string) error {
-	from := os.Getenv("EMAIL_FROM")
-	appPass := os.Getenv("EMAIL_PASSWORD")
-
-	if from == "" || appPass == "" {
-		return fmt.Errorf("configuración de email no encontrada")
+	cfg, err := loadSMTPConfig()
+	if err != nil {
+		return err
 	}
 
-	// RFC 1342 Encoding for the Subject (Accents fix)
 	utf8Subject := fmt.Sprintf("=?UTF-8?B?%s?=", base64.StdEncoding.EncodeToString([]byte(rememberSubject)))
 
 	body := fmt.Sprintf(
@@ -74,17 +93,15 @@ func SendRememberPasswordEmail(toEmail, username, fullName, plainPassword string
 
 	message := []byte("Subject: " + utf8Subject + "\r\n" +
 		"To: " + toEmail + "\r\n" +
-		"From: " + from + "\r\n" +
+		"From: " + cfg.from + "\r\n" +
 		"MIME-version: 1.0;\r\n" +
 		"Content-Type: text/plain; charset=\"UTF-8\";\r\n" +
 		"Content-Transfer-Encoding: 8bit;\r\n" +
 		"\r\n" +
 		body)
 
-	auth := smtp.PlainAuth("", from, appPass, smtpHost)
-
-	err := smtp.SendMail(smtpHost+":"+smtpPort, auth, from, []string{toEmail}, message)
-	if err != nil {
+	auth := smtp.PlainAuth("", cfg.from, cfg.password, cfg.host)
+	if err := smtp.SendMail(cfg.addr, auth, cfg.from, []string{toEmail}, message); err != nil {
 		return fmt.Errorf("error al enviar correo: %w", err)
 	}
 

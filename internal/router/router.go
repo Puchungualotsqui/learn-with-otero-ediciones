@@ -12,18 +12,24 @@ import (
 	"frontend/internal/handlers/commonUsers"
 	"frontend/internal/handlers/generics"
 	"frontend/internal/render"
+	"frontend/internal/telemetry"
 	"frontend/storage"
 	"frontend/templates/body"
 	"frontend/templates/components/home"
-	"log"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type Options struct {
-	CookieSecure bool
+	CookieSecure     bool
+	TrustProxy       bool
+	LoginMaxAttempts int
+	LoginWindow      time.Duration
+	LoginBlock       time.Duration
 }
 
 type contextKey string
@@ -43,10 +49,26 @@ type Router struct {
 	store   *sqlite.Store
 	storage *storage.B2Storage
 	opts    Options
+	limiter *loginLimiter
 }
 
 func New(store *sqlite.Store, b2 *storage.B2Storage, opts Options) http.Handler {
-	r := &Router{store: store, storage: b2, opts: opts}
+	if opts.LoginMaxAttempts <= 0 {
+		opts.LoginMaxAttempts = 10
+	}
+	if opts.LoginWindow <= 0 {
+		opts.LoginWindow = 5 * time.Minute
+	}
+	if opts.LoginBlock <= 0 {
+		opts.LoginBlock = 15 * time.Minute
+	}
+
+	r := &Router{
+		store:   store,
+		storage: b2,
+		opts:    opts,
+		limiter: newLoginLimiter(opts.LoginMaxAttempts, opts.LoginWindow, opts.LoginBlock),
+	}
 
 	public := http.NewServeMux()
 	public.HandleFunc("GET /login", r.handleLoginGet)
@@ -107,7 +129,7 @@ func New(store *sqlite.Store, b2 *storage.B2Storage, opts Options) http.Handler 
 
 	public.Handle("/", r.requireAuth(protected))
 
-	return r.recoverPanic(r.securityHeaders(r.csrf(public)))
+	return r.requestTelemetry(r.recoverPanic(r.securityHeaders(r.csrf(public))))
 }
 
 func authFrom(r *http.Request) *AuthContext {
@@ -152,6 +174,7 @@ func (r *Router) requireAuth(next http.Handler) http.Handler {
 			User:      user,
 			Professor: user.Role == "professor",
 		}
+		telemetry.SetActor(req.Context(), user.Username, user.Role)
 		ctx := context.WithValue(req.Context(), authContextKey, auth)
 		next.ServeHTTP(w, req.WithContext(ctx))
 	})
@@ -203,25 +226,47 @@ func (r *Router) handleLoginPost(w http.ResponseWriter, req *http.Request) {
 	username := strings.TrimSpace(req.FormValue("username"))
 	password := req.FormValue("password")
 
+	limiterKey := username + "|" + clientIP(req, r.opts.TrustProxy)
+	if allowed, retryAfter := r.limiter.allow(limiterKey); !allowed {
+		retrySeconds := int(retryAfter/time.Second) + 1
+		telemetry.Event(req.Context(), "login.rate_limited",
+			"username", username,
+			"retry_after_seconds", retrySeconds,
+		)
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("Demasiados intentos. Intenta de nuevo más tarde."))
+		return
+	}
+
 	user, err := r.store.GetUser(username)
 	if err != nil {
+		r.limiter.failure(limiterKey)
 		auth.CheckDummyPassword(password)
+		telemetry.Event(req.Context(), "login.failed", "username", username, "reason", "user_not_found")
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte("Usuario o contraseña incorrectos"))
 		return
 	}
 
 	if !auth.CheckPassword(user.PasswordHashed, password) {
+		r.limiter.failure(limiterKey)
+		telemetry.Event(req.Context(), "login.failed", "username", username, "reason", "bad_password")
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte("Usuario o contraseña incorrectos"))
 		return
 	}
 
+	r.limiter.success(limiterKey)
+	telemetry.SetActor(req.Context(), user.Username, user.Role)
+
 	sessionID, err := r.store.GenerateSession(username)
 	if err != nil {
+		telemetry.Error(req.Context(), "login.session_failed", err, "username", username)
 		http.Error(w, "Error creando sesión", http.StatusInternalServerError)
 		return
 	}
+
+	telemetry.Event(req.Context(), "login.success", "username", username, "role", user.Role)
 
 	http.SetCookie(w, &http.Cookie{
 		Name:     "session_id",
@@ -238,6 +283,12 @@ func (r *Router) handleLoginPost(w http.ResponseWriter, req *http.Request) {
 func (r *Router) handleLogout(w http.ResponseWriter, req *http.Request) {
 	cookie, err := req.Cookie("session_id")
 	if err == nil {
+		if username, lookupErr := r.store.GetUserFromSession(cookie.Value); lookupErr == nil {
+			if user, userErr := r.store.GetUser(username); userErr == nil {
+				telemetry.SetActor(req.Context(), user.Username, user.Role)
+			}
+			telemetry.Event(req.Context(), "logout", "username", username)
+		}
 		_ = r.store.DeleteSession(cookie.Value)
 	}
 
@@ -264,7 +315,7 @@ func (r *Router) handleHome(w http.ResponseWriter, req *http.Request) {
 
 	classes, err := r.store.GetClassesByUsername(auth.User.Username)
 	if err != nil {
-		log.Printf("user %s classes not loaded: %v", auth.User.Username, err)
+		telemetry.Error(req.Context(), "home.classes_load_failed", err, "username", auth.User.Username)
 		classes = []*models.Class{}
 	}
 
@@ -294,7 +345,7 @@ func (r *Router) handleAssignmentNew(w http.ResponseWriter, req *http.Request, c
 }
 
 func (r *Router) handleAssignmentDelete(w http.ResponseWriter, req *http.Request, classID int, auth *AuthContext) {
-	commonUsers.HandleAssignmentDelete(r.store, r.storage, w, req, classID, auth.Professor)
+	commonUsers.HandleAssignmentDelete(r.store, w, req, classID, auth.Professor)
 }
 
 func (r *Router) handleAssignmentUpdate(w http.ResponseWriter, req *http.Request, classID int, auth *AuthContext) {
@@ -440,7 +491,7 @@ func (r *Router) handleAdminAssetUpload(w http.ResponseWriter, req *http.Request
 	admin.HandleAdminAssetManageUpload(r.store, r.storage, w, req)
 }
 func (r *Router) handleAdminAssetDelete(w http.ResponseWriter, req *http.Request) {
-	admin.HandleAdminAssetManageDelete(r.store, r.storage, w, req)
+	admin.HandleAdminAssetManageDelete(r.store, w, req)
 }
 func (r *Router) handleAdminAssetVisibility(w http.ResponseWriter, req *http.Request) {
 	admin.HandleAdminAssetManageVisibility(r.store, w, req)
@@ -452,12 +503,45 @@ func (r *Router) handleAdminAssetRefresh(w http.ResponseWriter, req *http.Reques
 	admin.HandleAdminAssetRefresh(r.store, r.storage, w, req)
 }
 
+func (r *Router) contentSecurityPolicy() string {
+	connectSrc := "'self'"
+	if r.storage != nil && r.storage.BaseUrl != "" {
+		base := r.storage.BaseUrl
+		if !strings.Contains(base, "://") {
+			base = "https://" + base
+		}
+		if parsed, err := url.Parse(base); err == nil && parsed.Host != "" {
+			connectSrc += " " + parsed.Scheme + "://" + parsed.Host
+		}
+	}
+
+	policy := "default-src 'self'; " +
+		"base-uri 'self'; " +
+		"object-src 'none'; " +
+		"frame-ancestors 'none'; " +
+		"form-action 'self'; " +
+		"img-src 'self' data: https:; " +
+		"font-src 'self' data:; " +
+		"style-src 'self' 'unsafe-inline'; " +
+		// Alpine.js evaluates expressions and the existing app uses a few
+		// inline handlers; remove these allowances after the CSP migration.
+		"script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; " +
+		"worker-src 'self' blob:; " +
+		"connect-src " + connectSrc + ";"
+
+	if r.opts.CookieSecure {
+		policy += " upgrade-insecure-requests;"
+	}
+	return policy
+}
+
 func (r *Router) securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		w.Header().Set("Content-Security-Policy", r.contentSecurityPolicy())
 		w.Header().Set("Cache-Control", "no-store")
 		if r.opts.CookieSecure {
 			w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
@@ -470,7 +554,10 @@ func (r *Router) recoverPanic(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		defer func() {
 			if rec := recover(); rec != nil {
-				log.Printf("panic serving %s %s: %v", req.Method, req.URL.Path, rec)
+				telemetry.Error(req.Context(), "panic", panicError(rec),
+					"method", req.Method,
+					"path", req.URL.Path,
+				)
 				http.Error(w, "Internal server error", http.StatusInternalServerError)
 			}
 		}()

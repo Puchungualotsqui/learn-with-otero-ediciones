@@ -3,7 +3,6 @@
 .env.*.local
 .updatecors
 static/css/tailwindcss
-cors_rules.json
 data/
 bin/
 otero-platform.tar.gz

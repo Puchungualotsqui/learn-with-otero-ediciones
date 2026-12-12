@@ -1,7 +1,6 @@
 package admin
 
 import (
-	"fmt"
 	"frontend/dto"
 	"frontend/internal/render"
 	"frontend/templates/body"
@@ -77,8 +76,6 @@ var options []*dto.AdminOption = []*dto.AdminOption{
 }
 
 func HandleAdminDefault(w http.ResponseWriter, r *http.Request) {
-	fmt.Println("📥 [HandleAdminDefault] Request received")
 
 	render.RenderWithLayout(w, r, adminHome.AdminHome(options), body.Home)
-	fmt.Println("  ✔ Render complete")
 }

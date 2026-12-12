@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"frontend/database/models"
+	"strings"
 )
 
 func (s *Store) CreateAssignment(classId int, title, description, dueDate string) (*models.Assignment, error) {
@@ -41,7 +42,6 @@ func (s *Store) CreateAssignment(classId int, title, description, dueDate string
 		WHERE cu.class_id = ? AND u.role = 'student'
 	`, classId)
 	if err != nil {
-		fmt.Printf("X Error getting class users: %v\n", err)
 		return nil, err
 	}
 
@@ -118,55 +118,84 @@ func (s *Store) EnsureSubmission(classID, assignmentID int, username string) (*m
 	return s.GetSubmission(classID, assignmentID, username)
 }
 
-func (s *Store) ListAssignmentsOfClass(classID int) ([]*models.Assignment, error) {
+func (s *Store) ListAssignmentsForClasses(classIDs []int) (map[int][]*models.Assignment, error) {
+	grouped := make(map[int][]*models.Assignment)
+	if len(classIDs) == 0 {
+		return grouped, nil
+	}
+
+	placeholders := make([]string, len(classIDs))
+	args := make([]any, len(classIDs))
+	for i, classID := range classIDs {
+		placeholders[i] = "?"
+		args[i] = classID
+	}
+
 	rows, err := s.DB.Query(`
-		SELECT id, title, description, due_date
+		SELECT id, class_id, title, description, due_date
 		FROM assignments
-		WHERE class_id = ?
-		ORDER BY id ASC
-	`, classID)
+		WHERE class_id IN (`+strings.Join(placeholders, ",")+`)
+		ORDER BY class_id ASC, id ASC
+	`, args...)
 	if err != nil {
-		return nil, fmt.Errorf("list assignments: %w", err)
+		return nil, fmt.Errorf("list assignments for classes: %w", err)
 	}
 
 	assignments := make([]*models.Assignment, 0)
-
 	for rows.Next() {
-		var a models.Assignment
-		if err := rows.Scan(&a.Id, &a.Title, &a.Description, &a.DueDate); err != nil {
+		var classID int
+		var assignment models.Assignment
+		if err := rows.Scan(&assignment.Id, &classID, &assignment.Title, &assignment.Description, &assignment.DueDate); err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("scan assignment: %w", err)
 		}
-		a.Content = []string{}
-		assignments = append(assignments, &a)
+		assignment.Content = []string{}
+		grouped[classID] = append(grouped[classID], &assignment)
+		assignments = append(assignments, &assignment)
 	}
-
 	if err := rows.Err(); err != nil {
 		rows.Close()
 		return nil, fmt.Errorf("iterate assignments: %w", err)
 	}
 	rows.Close()
 
-	for _, a := range assignments {
+	if len(assignments) == 0 {
+		return grouped, nil
+	}
+
+	contentByAssignment := make(map[int][]string, len(assignments))
+	for start := 0; start < len(assignments); start += 500 {
+		end := start + 500
+		if end > len(assignments) {
+			end = len(assignments)
+		}
+
+		contentPlaceholders := make([]string, end-start)
+		contentArgs := make([]any, end-start)
+		for i, assignment := range assignments[start:end] {
+			contentPlaceholders[i] = "?"
+			contentArgs[i] = assignment.Id
+		}
+
 		contentRows, err := s.DB.Query(`
-			SELECT value
+			SELECT assignment_id, value
 			FROM assignment_content
-			WHERE assignment_id = ?
-			ORDER BY idx ASC
-		`, a.Id)
+			WHERE assignment_id IN (`+strings.Join(contentPlaceholders, ",")+`)
+			ORDER BY assignment_id ASC, idx ASC
+		`, contentArgs...)
 		if err != nil {
 			return nil, fmt.Errorf("query assignment content: %w", err)
 		}
 
 		for contentRows.Next() {
+			var assignmentID int
 			var value string
-			if err := contentRows.Scan(&value); err != nil {
+			if err := contentRows.Scan(&assignmentID, &value); err != nil {
 				contentRows.Close()
 				return nil, fmt.Errorf("scan assignment content: %w", err)
 			}
-			a.Content = append(a.Content, value)
+			contentByAssignment[assignmentID] = append(contentByAssignment[assignmentID], value)
 		}
-
 		if err := contentRows.Err(); err != nil {
 			contentRows.Close()
 			return nil, fmt.Errorf("iterate assignment content: %w", err)
@@ -174,7 +203,27 @@ func (s *Store) ListAssignmentsOfClass(classID int) ([]*models.Assignment, error
 		contentRows.Close()
 	}
 
-	return assignments, nil
+	for classID, list := range grouped {
+		for _, assignment := range list {
+			if content, ok := contentByAssignment[assignment.Id]; ok {
+				assignment.Content = content
+			}
+		}
+		grouped[classID] = list
+	}
+
+	return grouped, nil
+}
+
+func (s *Store) ListAssignmentsOfClass(classID int) ([]*models.Assignment, error) {
+	grouped, err := s.ListAssignmentsForClasses([]int{classID})
+	if err != nil {
+		return nil, err
+	}
+	if grouped[classID] == nil {
+		return []*models.Assignment{}, nil
+	}
+	return grouped[classID], nil
 }
 
 func (s *Store) GetAssignment(classID, assignmentID int) (*models.Assignment, error) {

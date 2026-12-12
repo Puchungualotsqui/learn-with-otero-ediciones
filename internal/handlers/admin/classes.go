@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"frontend/database/sqlite"
 	"frontend/internal/render"
+	"frontend/internal/telemetry"
 	"frontend/templates/body"
 	"frontend/templates/components/admin/adminClassCreate"
 	"frontend/templates/components/admin/adminClassModify"
@@ -19,11 +20,10 @@ import (
 )
 
 func HandleAdminClassCreateDefault(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {
-	fmt.Println("📥 [HandleAdminClassCreate] Request received")
 
 	subjects, err := store.ListSubjects()
 	if err != nil {
-		fmt.Printf("Materias no encontradas: %v\n", err)
+		telemetry.Error(r.Context(), "admin.classes.subjects_failed", err)
 		http.Error(w, "Materias no encontradas", http.StatusNotFound)
 		return
 	}
@@ -34,11 +34,9 @@ func HandleAdminClassCreateDefault(store *sqlite.Store, w http.ResponseWriter, r
 	}
 
 	render.RenderWithLayout(w, r, adminClassCreate.AdminCreateClass(subjectsArray), body.Home)
-	fmt.Println("  ✔ Render complete")
 }
 
 func HandleAdminClassCreatePost(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {
-	fmt.Println("📥 [HandleAdminClassCreatePost] Request received")
 
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "Error parsing form", http.StatusBadRequest)
@@ -51,17 +49,19 @@ func HandleAdminClassCreatePost(store *sqlite.Store, w http.ResponseWriter, r *h
 	grade := strings.TrimSpace(r.FormValue("grade"))
 
 	if name == "" || subject == "" || description == "" || grade == "" {
-		fmt.Printf("Todos los campos son obligatorios\n")
 		http.Error(w, "Todos los campos son obligatorios", http.StatusBadRequest)
 		return
 	}
 
 	class, err := store.CreateClass(name, description, grade, subject)
 	if err != nil {
-		fmt.Printf("Error creating the class %v\n", err)
+		telemetry.Error(r.Context(), "admin.class.create_failed", err, "subject", subject, "grade", grade)
 		http.Error(w, "Error creating the class", http.StatusBadRequest)
 		return
 	}
+
+	telemetry.Event(r.Context(), "admin.class.created",
+		"class_id", class.Id, "subject", subject, "grade", grade)
 
 	message := fmt.Sprintf("Clase creada con éxito (ID: %d) — %s (%s)", class.Id, name, subject)
 	modifyURL := fmt.Sprintf("/admin/class/modify?class_id=%d", class.Id)
@@ -72,21 +72,16 @@ func HandleAdminClassCreatePost(store *sqlite.Store, w http.ResponseWriter, r *h
 		modifyURL,
 		"Ir a modificar esta clase",
 	).Render(r.Context(), w)
-
-	fmt.Printf("✅ [AdminClassCreatePost] Class created — ID=%d | Name=%s\n", class.Id, name)
 }
 
 func HandleAdminClassModifyDefault(w http.ResponseWriter, r *http.Request) {
-	fmt.Println("📥 [HandleAdminClassModifyDefault] Request received")
 
 	classId := r.URL.Query().Get("class_id")
 
 	render.RenderWithLayout(w, r, adminClassModify.AdminClassModify(classId), body.Home)
-	fmt.Println("  ✔ Render complete")
 }
 
 func HandleAdminClassModifySearch(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {
-	fmt.Println("📥 [HandleAdminClassModifySearch] Request received")
 
 	classId, err := strconv.Atoi(r.URL.Query().Get("class_id"))
 	if err != nil {
@@ -96,21 +91,21 @@ func HandleAdminClassModifySearch(store *sqlite.Store, w http.ResponseWriter, r 
 
 	class, err := store.GetClass(classId)
 	if err != nil {
-		fmt.Printf("Class no encontrado: %v\n", err)
+		telemetry.Error(r.Context(), "admin.class.lookup_failed", err, "class_id", classId)
 		http.Error(w, "Class no encontrado", http.StatusNotFound)
 		return
 	}
 
 	users, err := store.GetClassUsers(classId)
 	if err != nil {
-		fmt.Printf("Error getting users: %v\n", err)
+		telemetry.Error(r.Context(), "admin.class.users_failed", err, "class_id", classId)
 		http.Error(w, "Error getting users", http.StatusNotFound)
 		return
 	}
 
 	subjects, err := store.ListSubjects()
 	if err != nil {
-		fmt.Printf("Materias no encontradas: %v\n", err)
+		telemetry.Error(r.Context(), "admin.classes.subjects_failed", err)
 		http.Error(w, "Materias no encontradas", http.StatusNotFound)
 		return
 	}
@@ -121,11 +116,9 @@ func HandleAdminClassModifySearch(store *sqlite.Store, w http.ResponseWriter, r 
 	}
 
 	adminClassModifyForm.AdminClassModifyForm(class, users, subjectsArray).Render(r.Context(), w)
-	fmt.Println("  ✔ Render complete")
 }
 
 func HandleAdminClassModifyUpdate(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {
-	fmt.Println("🧾 HandleAdminClassModifyUpdate triggered")
 
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "Invalid form", http.StatusBadRequest)
@@ -159,20 +152,20 @@ func HandleAdminClassModifyUpdate(store *sqlite.Store, w http.ResponseWriter, r 
 
 	classIdInt, err := strconv.Atoi(classId)
 	if err != nil {
-		fmt.Printf("Invalid classId: %v\n", err)
 		http.Error(w, "Invalid classId", http.StatusNotFound)
 		return
 	}
 
 	if err := store.UpdateClass(classIdInt, name, description, grade, subject); err != nil {
-		fmt.Printf("❌ Error updating class: %v\n", err)
+		telemetry.Error(r.Context(), "admin.class.update_failed", err, "class_id", classIdInt)
 		http.Error(w, "Error updating class", http.StatusInternalServerError)
 		return
 	}
 
 	for _, username := range payload.Add {
 		if err := store.AddUserToClass(classIdInt, username); err != nil {
-			fmt.Printf("❌ Error adding user %s to class %d: %v\n", username, classIdInt, err)
+			telemetry.Error(r.Context(), "admin.class.user_add_failed", err,
+				"class_id", classIdInt, "username", username)
 			http.Error(w, "Error updating class users", http.StatusInternalServerError)
 			return
 		}
@@ -180,7 +173,8 @@ func HandleAdminClassModifyUpdate(store *sqlite.Store, w http.ResponseWriter, r 
 
 	for _, username := range payload.Keep {
 		if err := store.AddUserToClass(classIdInt, username); err != nil {
-			fmt.Printf("❌ Error keeping user %s in class %d: %v\n", username, classIdInt, err)
+			telemetry.Error(r.Context(), "admin.class.user_keep_failed", err,
+				"class_id", classIdInt, "username", username)
 			http.Error(w, "Error updating class users", http.StatusInternalServerError)
 			return
 		}
@@ -188,18 +182,25 @@ func HandleAdminClassModifyUpdate(store *sqlite.Store, w http.ResponseWriter, r 
 
 	for _, username := range payload.Del {
 		if err := store.RemoveUserFromClass(classIdInt, username); err != nil {
-			fmt.Printf("❌ Error removing user %s from class %d: %v\n", username, classIdInt, err)
+			telemetry.Error(r.Context(), "admin.class.user_remove_failed", err,
+				"class_id", classIdInt, "username", username)
 			http.Error(w, "Error updating class users", http.StatusInternalServerError)
 			return
 		}
 	}
+
+	telemetry.Event(r.Context(), "admin.class.updated",
+		"class_id", classIdInt,
+		"added", len(payload.Add),
+		"kept", len(payload.Keep),
+		"removed", len(payload.Del),
+	)
 
 	message := fmt.Sprintf("Class: %s . Was modified", classId)
 	adminMessage.AdminMessage("Clase actualizada", message, "", "").Render(r.Context(), w)
 }
 
 func HandleAdminClassModifyDelete(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {
-	fmt.Println("🧾 HandleAdminClassModifyDelete triggered")
 
 	if r.Method != http.MethodPost {
 		http.Error(w, "Método no permitido", http.StatusMethodNotAllowed)
@@ -231,23 +232,22 @@ func HandleAdminClassModifyDelete(store *sqlite.Store, w http.ResponseWriter, r 
 	}
 
 	if err := store.DeleteClass(classIDInt); err != nil {
-		fmt.Printf("❌ Error deleting class %s: %v\n", classID, err)
+		telemetry.Error(r.Context(), "admin.class.delete_failed", err, "class_id", classIDInt)
 		http.Error(w, "Error eliminando clase", http.StatusInternalServerError)
 		return
 	}
 
-	fmt.Printf("✅ Class deleted: %s\n", classID)
+	telemetry.Event(r.Context(), "admin.class.deleted", "class_id", classIDInt)
 
 	w.Header().Set("HX-Redirect", "/admin/class/search")
 	w.WriteHeader(http.StatusOK)
 }
 
 func HandleAdminClassSearchDefault(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {
-	fmt.Println("📥 [HandleAdminClassSearchDefault] Request received")
 
 	subjects, err := store.ListSubjects()
 	if err != nil {
-		fmt.Printf("Materias no encontradas: %v\n", err)
+		telemetry.Error(r.Context(), "admin.classes.subjects_failed", err)
 		http.Error(w, "Materias no encontradas", http.StatusNotFound)
 		return
 	}
@@ -258,11 +258,9 @@ func HandleAdminClassSearchDefault(store *sqlite.Store, w http.ResponseWriter, r
 	}
 
 	render.RenderWithLayout(w, r, adminClassSearch.AdminClassSearch(subjectsArray), body.Home)
-	fmt.Println("  ✔ Render complete")
 }
 
 func HandleAdminClassSearchLookUp(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {
-	fmt.Println("📥 [HandleAdminClassSearchLookUp] Request received")
 
 	idQuery := strings.TrimSpace(r.URL.Query().Get("id"))
 	nameQuery := strings.TrimSpace(r.URL.Query().Get("name"))
@@ -272,11 +270,11 @@ func HandleAdminClassSearchLookUp(store *sqlite.Store, w http.ResponseWriter, r 
 
 	results, err := store.SearchClasses(idQuery, nameQuery, descQuery, grade, subject)
 	if err != nil {
-		fmt.Printf("❌ Error searching classes: %v\n", err)
+		telemetry.Error(r.Context(), "admin.classes.search_failed", err)
 		http.Error(w, "Error fetching classes", http.StatusInternalServerError)
 		return
 	}
 
-	fmt.Println("classes found were:", len(results))
+	telemetry.Event(r.Context(), "admin.classes.searched", "results", len(results))
 	adminClassSearchResults.AdminClassSearchResults(results).Render(r.Context(), w)
 }

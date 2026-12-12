@@ -2,9 +2,9 @@ package admin
 
 import (
 	"encoding/json"
-	"fmt"
 	"frontend/database/sqlite"
 	"frontend/internal/render"
+	"frontend/internal/telemetry"
 	"frontend/templates/body"
 	"frontend/templates/components/admin/adminMessage"
 	"frontend/templates/components/admin/adminSubjectManager"
@@ -15,10 +15,10 @@ import (
 )
 
 func HandleAdminSubjectsManagerDefault(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {
-	fmt.Println("📥 [HandleAdminSubjectsDefault] Request received")
 
 	subjects, err := store.ListSubjects()
 	if err != nil {
+		telemetry.Error(r.Context(), "admin.subjects.list_failed", err)
 		http.Error(w, "Error fetching subjects", http.StatusInternalServerError)
 		return
 	}
@@ -29,11 +29,9 @@ func HandleAdminSubjectsManagerDefault(store *sqlite.Store, w http.ResponseWrite
 	}
 
 	render.RenderWithLayout(w, r, adminSubjectManager.AdminSubjectManager(names, swap.Target), body.Home)
-	fmt.Println("  ✔ Render complete")
 }
 
 func HandleAdminSubjectManagerUpdate(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {
-	fmt.Println("📥 [HandleAdminSubjectUpdate] Request received")
 
 	raw := r.FormValue("subject_data")
 	if raw == "" {
@@ -71,6 +69,7 @@ func HandleAdminSubjectManagerUpdate(store *sqlite.Store, w http.ResponseWriter,
 
 	if len(addNames) > 0 {
 		if err := store.CreateSubjects(addNames); err != nil {
+			telemetry.Error(r.Context(), "admin.subjects.create_failed", err, "count", len(addNames))
 			http.Error(w, "Error saving subjects", http.StatusInternalServerError)
 			return
 		}
@@ -78,13 +77,17 @@ func HandleAdminSubjectManagerUpdate(store *sqlite.Store, w http.ResponseWriter,
 
 	if len(delNames) > 0 {
 		if err := store.DeleteSubjects(delNames); err != nil {
+			telemetry.Error(r.Context(), "admin.subjects.delete_failed", err, "count", len(delNames))
 			http.Error(w, "Error deleting subjects", http.StatusInternalServerError)
 			return
 		}
 	}
 
+	telemetry.Event(r.Context(), "admin.subjects.updated", "added", len(addNames), "deleted", len(delNames))
+
 	subjects, err := store.ListSubjects()
 	if err != nil {
+		telemetry.Error(r.Context(), "admin.subjects.list_failed", err)
 		http.Error(w, "Error fetching subjects", http.StatusInternalServerError)
 		return
 	}
@@ -99,10 +102,10 @@ func HandleAdminSubjectManagerUpdate(store *sqlite.Store, w http.ResponseWriter,
 }
 
 func HandleAdminSubjectRenameDefault(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {
-	fmt.Println("📥 [HandleAdminSubjectRenameDefault] Request received")
 
 	subjects, err := store.ListSubjects()
 	if err != nil {
+		telemetry.Error(r.Context(), "admin.subjects.list_failed", err)
 		http.Error(w, "Error fetching subjects", http.StatusInternalServerError)
 		return
 	}
@@ -113,11 +116,9 @@ func HandleAdminSubjectRenameDefault(store *sqlite.Store, w http.ResponseWriter,
 	}
 
 	render.RenderWithLayout(w, r, adminSubjectRename.AdminSubjectRename(names), body.Home)
-	fmt.Println("  ✔ Render complete")
 }
 
 func HandleAdminSubjectRenameUpdate(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {
-	fmt.Println("📥 [HandleAdminSubjectRename] Request received")
 
 	raw := r.FormValue("subject_data")
 	if raw == "" {
@@ -152,10 +153,13 @@ func HandleAdminSubjectRenameUpdate(store *sqlite.Store, w http.ResponseWriter, 
 
 	if len(renames) > 0 {
 		if err := store.RenameSubjects(renames); err != nil {
+			telemetry.Error(r.Context(), "admin.subjects.rename_failed", err, "count", len(renames))
 			http.Error(w, "Error renaming subjects", http.StatusInternalServerError)
 			return
 		}
 	}
+
+	telemetry.Event(r.Context(), "admin.subjects.renamed", "count", len(renames))
 
 	w.Header().Set("HX-Refresh", "true")
 	w.WriteHeader(http.StatusNoContent)

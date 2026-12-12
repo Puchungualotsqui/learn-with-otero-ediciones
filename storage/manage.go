@@ -84,38 +84,6 @@ func (s *B2Storage) UploadPrivateFile(ctx context.Context, key string, r io.Read
 	return s.objectURL(s.PrivateBucket, key), nil
 }
 
-func deleteObject(ctx context.Context, bucket *b2.Bucket, key string) error {
-	if bucket == nil {
-		return fmt.Errorf("bucket not initialized")
-	}
-	if err := bucket.Object(key).Delete(ctx); err != nil {
-		return fmt.Errorf("failed to delete object %q: %w", key, err)
-	}
-	return nil
-}
-
-func (s *B2Storage) DeleteFile(ctx context.Context, path string) error {
-	bucket, key, err := s.resolve(path)
-	if err != nil {
-		return err
-	}
-	return deleteObject(ctx, bucket, key)
-}
-
-// DeleteFileWithin deletes a key only when it belongs to the expected prefix.
-// This prevents a request parameter from turning into an arbitrary B2 delete.
-func (s *B2Storage) DeleteFileWithin(ctx context.Context, path, expectedPrefix string) error {
-	bucket, key, err := s.resolve(path)
-	if err != nil {
-		return err
-	}
-	if !strings.HasPrefix(key, expectedPrefix) {
-		return fmt.Errorf("refusing to delete object %q outside %q", key, expectedPrefix)
-	}
-
-	return deleteObject(ctx, bucket, key)
-}
-
 func (s *B2Storage) ListFiles(prefix string) ([]FileInfo, error) {
 	var results []FileInfo
 

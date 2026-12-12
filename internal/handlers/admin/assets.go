@@ -2,9 +2,9 @@ package admin
 
 import (
 	"errors"
-	"fmt"
 	"frontend/database/sqlite"
 	"frontend/internal/render"
+	"frontend/internal/telemetry"
 	"frontend/storage"
 	"frontend/templates/body"
 	"frontend/templates/components/admin/adminAssetList"
@@ -19,10 +19,9 @@ import (
 var refreshMu sync.Mutex
 
 func HandleAdminAssetManagerDefault(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {
-	fmt.Println("📥 [HandleAdminAssetManagerDefault] Request received")
-
 	subjects, err := store.ListSubjects()
 	if err != nil {
+		telemetry.Error(r.Context(), "admin.assets.subjects_failed", err)
 		http.Error(w, "Error fetching subjects", http.StatusInternalServerError)
 		return
 	}
@@ -33,12 +32,9 @@ func HandleAdminAssetManagerDefault(store *sqlite.Store, w http.ResponseWriter, 
 	}
 
 	render.RenderWithLayout(w, r, panelsContent.PanelsContent(adminAssetManager.AdminAssetManager(names), pdfViewerFrame.PdfViewerFrame("")), body.Home)
-	fmt.Println("  ✔ Render complete")
 }
 
 func HandleAdminAssetList(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {
-	fmt.Println("📥 [HandleAdminAssetList]")
-
 	subject := r.URL.Query().Get("subject")
 	grade := r.URL.Query().Get("grade")
 
@@ -49,7 +45,7 @@ func HandleAdminAssetList(store *sqlite.Store, w http.ResponseWriter, r *http.Re
 
 	assets, err := store.ListAssets(subject, grade)
 	if err != nil {
-		fmt.Printf("❌ Error listing assets: %v\n", err)
+		telemetry.Error(r.Context(), "admin.assets.list_failed", err, "subject", subject, "grade", grade)
 		http.Error(w, "Error listing assets", http.StatusInternalServerError)
 		return
 	}
@@ -80,36 +76,48 @@ func HandleAdminAssetManageUpload(store *sqlite.Store, storage *storage.B2Storag
 		return
 	}
 
-	for i, fHeader := range files {
-		fmt.Printf("🚀 [FILE-%d] Processing: %s\n", i, fHeader.Filename)
-
-		file, err := fHeader.Open()
+	uploaded := 0
+	failed := 0
+	for _, fileHeader := range files {
+		file, err := fileHeader.Open()
 		if err != nil {
-			fmt.Printf("❌ [FILE-%d] Error opening: %v\n", i, err)
+			failed++
+			telemetry.Error(r.Context(), "admin.asset.open_failed", err,
+				"subject", subject, "grade", grade, "file_name", fileHeader.Filename)
 			continue
 		}
 
-		_, err = store.CreateAsset(storage, subject, grade, fHeader.Filename, studentVis, professorVis, file)
+		_, err = store.CreateAsset(storage, subject, grade, fileHeader.Filename, studentVis, professorVis, file)
 		_ = file.Close()
-
 		if err != nil {
-			fmt.Printf("❌ [FILE-%d] CreateAsset Failed: %v\n", i, err)
+			failed++
+			telemetry.Error(r.Context(), "admin.asset.upload_failed", err,
+				"subject", subject, "grade", grade, "file_name", fileHeader.Filename)
 			continue
 		}
+		uploaded++
 	}
+
+	telemetry.Event(r.Context(), "admin.assets.uploaded",
+		"subject", subject,
+		"grade", grade,
+		"uploaded", uploaded,
+		"failed", failed,
+		"student_visibility", studentVis,
+		"professor_visibility", professorVis,
+	)
 
 	assets, err := store.ListAssets(subject, grade)
 	if err != nil {
-		fmt.Printf("❌ [ERROR] Failed to list assets: %v\n", err)
+		telemetry.Error(r.Context(), "admin.assets.list_failed", err, "subject", subject, "grade", grade)
 		http.Error(w, "Error al listar recursos", http.StatusInternalServerError)
 		return
 	}
 
-	fmt.Println("🎨 [FINISH] Rendering AdminAssetList component")
 	adminAssetList.AdminAssetList(assets, subject, grade).Render(r.Context(), w)
 }
 
-func HandleAdminAssetManageDelete(store *sqlite.Store, storage *storage.B2Storage, w http.ResponseWriter, r *http.Request) {
+func HandleAdminAssetManageDelete(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {
 	subject := r.FormValue("subject")
 	grade := r.FormValue("grade")
 	name := r.FormValue("name")
@@ -119,25 +127,18 @@ func HandleAdminAssetManageDelete(store *sqlite.Store, storage *storage.B2Storag
 		return
 	}
 
-	asset, err := store.GetAsset(subject, grade, name)
-	if err != nil {
-		fmt.Printf("❌ Error getting asset to delete: %v\n", err)
+	if err := store.ArchiveAsset(subject, grade, name); err != nil {
+		telemetry.Error(r.Context(), "admin.asset.archive_failed", err,
+			"subject", subject, "grade", grade, "name", name)
 		http.Error(w, "Asset not found", http.StatusNotFound)
 		return
 	}
 
-	if err := storage.DeleteFile(r.Context(), asset.OriginalName); err != nil {
-		fmt.Printf("⚠️ Failed deleting file from storage: %v\n", err)
-	}
-
-	if err := store.DeleteAsset(subject, grade, name); err != nil {
-		fmt.Printf("❌ Error deleting asset from DB: %v\n", err)
-		http.Error(w, "Failed to delete asset", http.StatusInternalServerError)
-		return
-	}
+	telemetry.Event(r.Context(), "admin.asset.archived", "subject", subject, "grade", grade, "name", name)
 
 	assets, err := store.ListAssets(subject, grade)
 	if err != nil {
+		telemetry.Error(r.Context(), "admin.assets.list_failed", err, "subject", subject, "grade", grade)
 		http.Error(w, "Error listing assets", http.StatusInternalServerError)
 		return
 	}
@@ -157,52 +158,53 @@ func HandleAdminAssetManageVisibility(store *sqlite.Store, w http.ResponseWriter
 
 	isVisible := r.URL.Query().Get("value") == "true"
 
-	err := store.UpdateAssetVisibility(subject, grade, name, target, isVisible)
-	if err != nil {
+	if err := store.UpdateAssetVisibility(subject, grade, name, target, isVisible); err != nil {
+		telemetry.Error(r.Context(), "admin.asset.visibility_failed", err,
+			"subject", subject, "grade", grade, "name", name, "target", target)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
+
+	telemetry.Event(r.Context(), "admin.asset.visibility_changed",
+		"subject", subject, "grade", grade, "name", name,
+		"target", target, "visible", isVisible,
+	)
 	w.WriteHeader(http.StatusNoContent)
 }
 
 func HandleAdminAssetView(store *sqlite.Store, storage *storage.B2Storage, w http.ResponseWriter, r *http.Request) {
-	fmt.Println("📥 [HandleAdminAssetView] Request received")
-
 	subject := r.URL.Query().Get("subject")
 	grade := r.URL.Query().Get("grade")
 	name := r.URL.Query().Get("name")
 
 	if subject == "" || grade == "" || name == "" {
-		fmt.Printf(
-			"❌ Missing parameter(s): subject=%q | grade=%q | name=%q\n",
-			subject, grade, name,
-		)
 		http.Error(w, "Missing subject, grade, or name", http.StatusBadRequest)
 		return
 	}
 
 	asset, err := store.GetAsset(subject, grade, name)
 	if err != nil || asset == nil {
-		fmt.Printf("❌ Error getting asset: %v\n", err)
+		telemetry.Error(r.Context(), "admin.asset.lookup_failed", err,
+			"subject", subject, "grade", grade, "name", name)
 		http.Error(w, "Asset not found", http.StatusNotFound)
 		return
 	}
 
-	fmt.Println("original name:", asset.OriginalName)
-
 	temporaryLink, err := storage.GetTemporaryLink(r.Context(), asset.OriginalName, 3*time.Minute)
 	if err != nil {
-		fmt.Printf("❌ Error generating temporary link: %v\n", err)
+		telemetry.Error(r.Context(), "admin.asset.link_failed", err,
+			"subject", subject, "grade", grade, "name", name)
 		http.Error(w, "Error generating temporary link", http.StatusInternalServerError)
 		return
 	}
 
-	fmt.Printf("✅ Temporary link generated: %s\n", temporaryLink)
+	telemetry.Event(r.Context(), "admin.asset.viewed", "subject", subject, "grade", grade, "name", name)
 	pdfViewerFrame.PdfViewerFrame(temporaryLink).Render(r.Context(), w)
 }
 
 func HandleAdminAssetRefresh(store *sqlite.Store, storage *storage.B2Storage, w http.ResponseWriter, r *http.Request) {
 	if err := verifyAdminPassword(r); err != nil {
+		telemetry.Event(r.Context(), "admin.assets.refresh_denied", "reason", err.Error())
 		if errors.Is(err, errAdminPasswordNotConfigured) {
 			http.Error(w, "ADMIN_PASSWORD no configurado", http.StatusInternalServerError)
 			return
@@ -212,13 +214,25 @@ func HandleAdminAssetRefresh(store *sqlite.Store, storage *storage.B2Storage, w 
 	}
 
 	if !refreshMu.TryLock() {
+		telemetry.Event(r.Context(), "admin.assets.refresh_busy")
 		http.Error(w, "A refresh is already running", http.StatusConflict)
 		return
 	}
 
+	telemetry.Event(r.Context(), "admin.assets.refresh_started")
 	go func() {
 		defer refreshMu.Unlock()
-		store.RefreshAssets(storage)
+		stats, err := store.RefreshAssets(storage)
+		if err != nil {
+			telemetry.Error(r.Context(), "admin.assets.refresh_failed", err)
+			return
+		}
+		telemetry.Event(r.Context(), "admin.assets.refresh_completed",
+			"listed", stats.Listed,
+			"created", stats.Created,
+			"updated", stats.Updated,
+			"hidden", stats.Hidden,
+		)
 	}()
 
 	w.WriteHeader(http.StatusNoContent)

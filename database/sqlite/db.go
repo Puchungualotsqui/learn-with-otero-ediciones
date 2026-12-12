@@ -3,7 +3,7 @@ package sqlite
 import (
 	"database/sql"
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"time"
@@ -108,7 +108,7 @@ func Init(path string, seedDemo bool) (*Store, error) {
 		}
 
 		if seedDemo {
-			log.Println("🌱 Seeding demo data...")
+			slog.Info("database.seeding_demo")
 
 			if _, err := store.CreateUser(
 				"prof1",
@@ -178,7 +178,7 @@ func Init(path string, seedDemo bool) (*Store, error) {
 		return nil, fmt.Errorf("backfill submissions: %w", err)
 	}
 
-	log.Println("✅ Database ready at", path)
+	slog.Info("database.ready", "path", path)
 	return store, nil
 }
 
@@ -273,6 +273,7 @@ func (s *Store) Migrate() error {
 			url TEXT NOT NULL,
 			student_visibility INTEGER NOT NULL DEFAULT 0,
 			professor_visibility INTEGER NOT NULL DEFAULT 0,
+			hidden INTEGER NOT NULL DEFAULT 0,
 			UNIQUE(subject, grade, name)
 		);`,
 
@@ -311,5 +312,43 @@ func (s *Store) Migrate() error {
 		}
 	}
 
+	if err := s.ensureAssetHiddenColumn(); err != nil {
+		return err
+	}
+
+	if _, err := s.DB.Exec(`CREATE INDEX IF NOT EXISTS idx_assets_visible ON assets(subject, grade, hidden)`); err != nil {
+		return fmt.Errorf("create visible assets index: %w", err)
+	}
+
+	return nil
+}
+
+// ensureAssetHiddenColumn upgrades databases created before soft-delete
+// support. SQLite has no ADD COLUMN IF NOT EXISTS, so inspect the schema first.
+func (s *Store) ensureAssetHiddenColumn() error {
+	rows, err := s.DB.Query(`PRAGMA table_info(assets)`)
+	if err != nil {
+		return fmt.Errorf("inspect assets schema: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var cid, notNull, primaryKey int
+		var name, columnType string
+		var defaultValue sql.NullString
+		if err := rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &primaryKey); err != nil {
+			return fmt.Errorf("scan assets schema: %w", err)
+		}
+		if name == "hidden" {
+			return nil
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("iterate assets schema: %w", err)
+	}
+
+	if _, err := s.DB.Exec(`ALTER TABLE assets ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0`); err != nil {
+		return fmt.Errorf("add assets.hidden: %w", err)
+	}
 	return nil
 }

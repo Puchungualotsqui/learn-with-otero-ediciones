@@ -6,6 +6,7 @@ import (
 	"frontend/database/sqlite"
 	"frontend/helper"
 	"frontend/internal/render"
+	"frontend/internal/telemetry"
 	"frontend/storage"
 	"frontend/templates/body"
 	"frontend/templates/components/assignment/assignmentDetail"
@@ -15,7 +16,6 @@ import (
 	"frontend/templates/components/assignment/submissionEditor"
 	"frontend/templates/components/panelsContent"
 	"frontend/templates/components/swap"
-	"log"
 	"net/http"
 	"strconv"
 	"time"
@@ -35,7 +35,7 @@ func HandleAssignmentDefault(
 ) {
 	assignments, err := store.ListAssignmentsOfClass(classId)
 	if err != nil {
-		log.Printf("list assignments: %v", err)
+		telemetry.Error(r.Context(), "assignments.list_failed", err, "class_id", classId)
 		http.Error(w, "Error listing assignments", http.StatusInternalServerError)
 		return
 	}
@@ -53,13 +53,14 @@ func HandleAssignmentDefault(
 		panels = make([]templ.Component, 3)
 		grades = make([]string, len(assignments))
 
+		gradesByAssignment, err := store.ListGradesForUser(classId, username)
+		if err != nil {
+			telemetry.Error(r.Context(), "assignments.grades_load_failed", err,
+				"class_id", classId)
+			gradesByAssignment = map[int]string{}
+		}
 		for i, assignment := range assignments {
-			submission, err := store.EnsureSubmission(classId, assignment.Id, username)
-			if err != nil {
-				grades[i] = ""
-			} else {
-				grades[i] = submission.Grade
-			}
+			grades[i] = gradesByAssignment[assignment.Id]
 		}
 
 		panels[0] = assignmentList.AssignmentList(classId, assignments, grades, professor, professor, username)
@@ -103,10 +104,12 @@ func HandleAssignmentNew(store *sqlite.Store, w http.ResponseWriter, r *http.Req
 		helper.TodayString(),
 	)
 	if err != nil {
-		log.Printf("create assignment: %v", err)
+		telemetry.Error(r.Context(), "assignment.create_failed", err, "class_id", classId)
 		http.Error(w, "Failed to create assignment", http.StatusInternalServerError)
 		return
 	}
+
+	telemetry.Event(r.Context(), "assignment.created", "class_id", classId, "assignment_id", newAssignment.Id)
 
 	fmt.Fprintf(w, `<div hx-swap-oob="beforeend:#assignments-list">`)
 	assignmentSlotProfessor.AssignmentSlotProfessor(classId, newAssignment, true, "").Render(r.Context(), w)
@@ -171,16 +174,6 @@ func HandleAssignmentUpdate(store *sqlite.Store, storage *storage.B2Storage, w h
 		newContent = append(newContent, value)
 	}
 
-	prefix := fmt.Sprintf("assignments/%d/", assignmentModel.Id)
-	for _, oldURL := range assignmentModel.Content {
-		if _, kept := keepSet[oldURL]; kept {
-			continue
-		}
-		if err := storage.DeleteFileWithin(r.Context(), oldURL, prefix); err != nil {
-			log.Printf("delete assignment file %s: %v", oldURL, err)
-		}
-	}
-
 	for _, f := range r.MultipartForm.File["uploads"] {
 		file, err := f.Open()
 		if err != nil {
@@ -189,14 +182,13 @@ func HandleAssignmentUpdate(store *sqlite.Store, storage *storage.B2Storage, w h
 		}
 
 		safeName := helper.NormalizeFilename(f.Filename)
-		key := fmt.Sprintf("assignments/%d/%s", assignmentModel.Id, safeName)
-
-		_ = storage.DeleteFile(r.Context(), key)
+		key := fmt.Sprintf("assignments/%d/%s/%s", assignmentModel.Id, helper.UniqueStorageSegment(), safeName)
 
 		fileURL, err := storage.UploadFile(r.Context(), key, file)
 		_ = file.Close()
 		if err != nil {
-			log.Printf("upload assignment file %s: %v", f.Filename, err)
+			telemetry.Error(r.Context(), "assignment.file_upload_failed", err,
+				"class_id", classId, "assignment_id", assignmentModel.Id, "file_name", f.Filename)
 			http.Error(w, "Failed to upload file", http.StatusInternalServerError)
 			return
 		}
@@ -210,16 +202,23 @@ func HandleAssignmentUpdate(store *sqlite.Store, storage *storage.B2Storage, w h
 	assignmentModel.Content = newContent
 
 	if err := store.UpdateAssignment(classId, assignmentModel); err != nil {
-		log.Printf("update assignment: %v", err)
+		telemetry.Error(r.Context(), "assignment.update_failed", err,
+			"class_id", classId, "assignment_id", assignmentModel.Id)
 		http.Error(w, "Failed to save assignment", http.StatusInternalServerError)
 		return
 	}
+
+	telemetry.Event(r.Context(), "assignment.updated",
+		"class_id", classId,
+		"assignment_id", assignmentModel.Id,
+		"content_count", len(newContent),
+	)
 
 	assignmentSlotProfessor.AssignmentSlotProfessor(classId, assignmentModel, true, "").Render(r.Context(), w)
 	assignmentEditor.AssignmentEditor(assignmentModel, classId, swap.OOB).Render(r.Context(), w)
 }
 
-func HandleAssignmentDelete(store *sqlite.Store, storage *storage.B2Storage, w http.ResponseWriter, r *http.Request, classId int, professor bool) {
+func HandleAssignmentDelete(store *sqlite.Store, w http.ResponseWriter, r *http.Request, classId int, professor bool) {
 	if !professor {
 		http.Error(w, "Access denied", http.StatusForbidden)
 		return
@@ -243,17 +242,14 @@ func HandleAssignmentDelete(store *sqlite.Store, storage *storage.B2Storage, w h
 		return
 	}
 
-	prefix := fmt.Sprintf("assignments/%d/", assignmentModel.Id)
-	for _, url := range assignmentModel.Content {
-		if err := storage.DeleteFileWithin(r.Context(), url, prefix); err != nil {
-			log.Printf("delete assignment file %s: %v", url, err)
-		}
-	}
-
 	if err := store.DeleteAssignment(classId, assignmentId); err != nil {
+		telemetry.Error(r.Context(), "assignment.delete_failed", err,
+			"class_id", classId, "assignment_id", assignmentId)
 		http.Error(w, "Failed to delete assignment", http.StatusInternalServerError)
 		return
 	}
+
+	telemetry.Event(r.Context(), "assignment.deleted", "class_id", classId, "assignment_id", assignmentId)
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	fmt.Fprint(w, `<div hx-swap-oob="innerHTML:#assignment-detail"></div>`)

@@ -9,7 +9,7 @@ templ Layout(body templ.Component) {
 
   <title>Aprendiendo con Otero Ediciones</title>
   <link rel="icon" type="image/svg" href="/static/assets/favicon.svg">
-  <script src="https://unpkg.com/htmx.org@2.0.11"></script>
+  <script src="/static/vendor/htmx/htmx.min.js" integrity="sha384-2OatzQy1H+Zd/IIrjr1TcuDGqLXeHhbooAyJY1KdQMKnr4LZ22k31GBLdYKHmVjg"></script>
   <script>
     window.getCookie = function (name) {
       const match = document.cookie.match(new RegExp('(?:^|; )' + name.replace(/([.*+?^${}()|[\]\\])/g, '\\$1') + '=([^;]*)'));
@@ -22,15 +22,15 @@ templ Layout(body templ.Component) {
       if (token) event.detail.headers['X-CSRF-Token'] = token;
     });
   </script>
-  <script src="https://unpkg.com/alpinejs@3.17.6/dist/cdn.min.js" defer></script>
-	  <link href="/static/css/output.css?v=20261212" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
+  <script src="/static/vendor/alpine/alpine.min.js" integrity="sha384-xIMl+lkjsDN8G/RIDBscY4bn6EwDgUiYfxXAt02gtaARqjJCvekwd9j1fMnY6n5x" defer></script>
+  <link href="/static/css/output.css?v=20261212" rel="stylesheet">
+  <link rel="stylesheet" href="/static/vendor/flatpickr/flatpickr.min.css" integrity="sha384-RkASv+6KfBMW9eknReJIJ6b3UnjKOKC5bOUaNgIY778NFbQ8MtWq9Lr/khUgqtTt">
   <meta name="description" content="Plataforma educativa de Otero Ediciones.">
   <meta name="theme-color" content="#dc2626">
 </head>
 <body class="h-screen w-screen flex items-center justify-center bg-black relative">
-	<script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
-	<script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/es.js"></script>
+	<script src="/static/vendor/flatpickr/flatpickr.min.js" integrity="sha384-5JqMv4L/Xa0hfvtF06qboNdhvuYXUku9ZrhZh3bSk8VXF0A/RuSLHpLsSV9Zqhl6"></script>
+	<script src="/static/vendor/flatpickr/l10n/es.js" integrity="sha384-j/aEP2b+3OKmGqank2qCSosSrlrF9jpIpdgApXq2ryJYBpLSbEi63/PDdL+rKmcQ"></script>
 
 	@body
 	<script>
@@ -330,10 +330,9 @@ function userManager() {
 
 
 <script type="module">
-  // Load pdf.js (module build) and point to the worker file
-  import * as pdfjsLib from "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.2.67/pdf.min.mjs";
-  pdfjsLib.GlobalWorkerOptions.workerSrc =
-    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.2.67/pdf.worker.min.mjs";
+  // Load the self-hosted PDF.js module and worker (v6).
+  import * as pdfjsLib from "/static/vendor/pdfjs/pdf.min.mjs";
+  pdfjsLib.GlobalWorkerOptions.workerSrc = "/static/vendor/pdfjs/pdf.worker.min.mjs";
 
   // Keep sessions per container to clean up between swaps
   const sessions = new Map(); // containerId -> { pdf, observer }
@@ -385,10 +384,9 @@ function userManager() {
             canvas.style.width = "100%";
             canvas.style.height = "auto";
 
-            const ctx = canvas.getContext("2d", { alpha: false });
-            container.appendChild(canvas);
+	            container.appendChild(canvas);
 
-            await page.render({ canvasContext: ctx, viewport }).promise;
+	            await page.render({ canvas, viewport }).promise;
           }
         }, 120);
       };

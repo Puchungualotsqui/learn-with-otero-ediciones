@@ -193,7 +193,7 @@ func AdminAssetList(assets []*models.Asset, subject, grade string) templ.Compone
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\" hx-target=\"#pdf-viewer-frame\" hx-swap=\"outerHTML\" class=\"text-red-600 hover:text-red-800 font-medium underline cursor-pointer\">Ver PDF</a></td><td class=\"px-4 py-3 text-center\"><button type=\"button\" hx-post=\"/admin/asset/manage/delete\" hx-confirm=\"¿Estás seguro de eliminar este archivo?\" hx-vals=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\" hx-target=\"#pdf-viewer-frame\" hx-swap=\"outerHTML\" class=\"text-red-600 hover:text-red-800 font-medium underline cursor-pointer\">Ver PDF</a></td><td class=\"px-4 py-3 text-center\"><button type=\"button\" hx-post=\"/admin/asset/manage/delete\" hx-confirm=\"¿Ocultar este archivo del listado? El archivo permanece en B2.\" hx-vals=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

@@ -192,6 +192,42 @@ func (s *Store) SearchClasses(idQuery, nameQuery, descQuery, grade, subject stri
 	return results, nil
 }
 
+func (s *Store) GetClassesByIDs(classIDs []int) (map[int]*models.Class, error) {
+	classes := make(map[int]*models.Class, len(classIDs))
+	if len(classIDs) == 0 {
+		return classes, nil
+	}
+
+	placeholders := make([]string, len(classIDs))
+	args := make([]any, len(classIDs))
+	for i, classID := range classIDs {
+		placeholders[i] = "?"
+		args[i] = classID
+	}
+
+	rows, err := s.DB.Query(`
+		SELECT id, name, description, grade, subject
+		FROM classes
+		WHERE id IN (`+strings.Join(placeholders, ",")+`)
+	`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query classes by ids: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var class models.Class
+		if err := rows.Scan(&class.Id, &class.Name, &class.Description, &class.Grade, &class.Subject); err != nil {
+			return nil, fmt.Errorf("scan class by id: %w", err)
+		}
+		classes[class.Id] = &class
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate classes by ids: %w", err)
+	}
+	return classes, nil
+}
+
 func (s *Store) GetClassesByUsername(username string) ([]*models.Class, error) {
 	rows, err := s.DB.Query(`
 		SELECT

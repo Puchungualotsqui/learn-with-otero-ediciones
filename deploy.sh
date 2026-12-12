@@ -137,6 +137,7 @@ EnvironmentFile=${ENV_DIR}/.env
 Environment=DB_PATH=${DATA_DIR}/school.sqlite
 Environment=LISTEN_ADDR=127.0.0.1:3000
 Environment=TZ=America/La_Paz
+Environment=TRUST_PROXY=true
 ExecStart=${APP_DIR}/current/goplate
 Restart=on-failure
 RestartSec=3

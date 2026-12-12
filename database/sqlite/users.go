@@ -373,24 +373,42 @@ func (s *Store) SearchUsers(query, role, grade, school, email, phone string, cla
 	}
 	rows.Close()
 
-	for _, u := range results {
+	if len(results) == 0 {
+		return results, nil
+	}
+
+	classesByUser := make(map[string][]int, len(results))
+	for start := 0; start < len(results); start += 500 {
+		end := start + 500
+		if end > len(results) {
+			end = len(results)
+		}
+
+		placeholders := make([]string, end-start)
+		classArgs := make([]any, end-start)
+		for i, user := range results[start:end] {
+			placeholders[i] = "?"
+			classArgs[i] = user.Username
+		}
+
 		classRows, err := s.DB.Query(`
-			SELECT class_id
+			SELECT username, class_id
 			FROM class_users
-			WHERE username = ?
-			ORDER BY class_id
-		`, u.Username)
+			WHERE username IN (`+strings.Join(placeholders, ",")+`)
+			ORDER BY username ASC, class_id ASC
+		`, classArgs...)
 		if err != nil {
 			return nil, fmt.Errorf("load user classes: %w", err)
 		}
 
 		for classRows.Next() {
-			var id int
-			if err := classRows.Scan(&id); err != nil {
+			var username string
+			var classID int
+			if err := classRows.Scan(&username, &classID); err != nil {
 				classRows.Close()
 				return nil, fmt.Errorf("scan user class: %w", err)
 			}
-			u.Classes = append(u.Classes, id)
+			classesByUser[username] = append(classesByUser[username], classID)
 		}
 		if err := classRows.Err(); err != nil {
 			classRows.Close()
@@ -399,5 +417,61 @@ func (s *Store) SearchUsers(query, role, grade, school, email, phone string, cla
 		classRows.Close()
 	}
 
+	for _, user := range results {
+		if classes := classesByUser[user.Username]; classes != nil {
+			user.Classes = classes
+		}
+	}
+
 	return results, nil
+}
+
+// GetUserDisplayNames resolves a batch of usernames to "First Last" names.
+func (s *Store) GetUserDisplayNames(usernames []string) (map[string]string, error) {
+	names := make(map[string]string, len(usernames))
+	if len(usernames) == 0 {
+		return names, nil
+	}
+
+	for start := 0; start < len(usernames); start += 500 {
+		end := start + 500
+		if end > len(usernames) {
+			end = len(usernames)
+		}
+
+		placeholders := make([]string, end-start)
+		args := make([]any, end-start)
+		for i, username := range usernames[start:end] {
+			placeholders[i] = "?"
+			args[i] = username
+		}
+
+		rows, err := s.DB.Query(`
+			SELECT username, first_name, last_name
+			FROM users
+			WHERE username IN (`+strings.Join(placeholders, ",")+`)
+		`, args...)
+		if err != nil {
+			return nil, fmt.Errorf("load user names: %w", err)
+		}
+
+		for rows.Next() {
+			var username, firstName, lastName string
+			if err := rows.Scan(&username, &firstName, &lastName); err != nil {
+				rows.Close()
+				return nil, fmt.Errorf("scan user name: %w", err)
+			}
+			name := strings.TrimSpace(firstName + " " + lastName)
+			if name == "" {
+				name = username
+			}
+			names[username] = name
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("iterate user names: %w", err)
+		}
+		rows.Close()
+	}
+	return names, nil
 }

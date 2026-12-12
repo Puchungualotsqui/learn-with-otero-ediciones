@@ -1,9 +1,9 @@
 package generics
 
 import (
-	"fmt"
 	"frontend/database/sqlite"
 	"frontend/internal/render"
+	"frontend/internal/telemetry"
 	"frontend/storage"
 	"frontend/templates/body"
 	"frontend/templates/components/panelsContent"
@@ -15,20 +15,19 @@ import (
 )
 
 func HandleAssetsDefault(store *sqlite.Store, w http.ResponseWriter, r *http.Request, classId int, professor bool) {
-	fmt.Println("📥 [HandleAssetsDefault] Request received")
-
 	classIdString := strconv.Itoa(classId)
 
 	class, err := store.GetClass(classId)
 	if err != nil {
-		fmt.Printf("Error getting class: %v\n", err)
+		telemetry.Error(r.Context(), "assets.class_load_failed", err, "class_id", classId)
 		http.Error(w, "Error getting class", http.StatusInternalServerError)
 		return
 	}
 
 	assets, err := store.ListAssets(class.Subject, class.Grade)
 	if err != nil {
-		fmt.Printf("Error getting assets: %v\n", err)
+		telemetry.Error(r.Context(), "assets.list_failed", err,
+			"class_id", classId, "subject", class.Subject, "grade", class.Grade)
 		http.Error(w, "Error getting assets", http.StatusInternalServerError)
 		return
 	}
@@ -67,10 +66,17 @@ func HandleGetAsset(store *sqlite.Store, storage *storage.B2Storage, w http.Resp
 
 	temporaryLink, err := storage.GetTemporaryLink(r.Context(), asset.OriginalName, 3*time.Minute)
 	if err != nil {
-		fmt.Printf("Error generating temporary link: %v\n", err)
+		telemetry.Error(r.Context(), "asset.link_failed", err,
+			"class_id", classId, "asset", assetName)
 		http.Error(w, "Error generating temporary link", http.StatusInternalServerError)
 		return
 	}
 
+	telemetry.Event(r.Context(), "asset.viewed",
+		"class_id", classId,
+		"subject", class.Subject,
+		"grade", class.Grade,
+		"asset", assetName,
+	)
 	pdfViewerFrame.PdfViewerFrame(temporaryLink).Render(r.Context(), w)
 }
