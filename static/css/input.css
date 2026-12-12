@@ -10,6 +10,40 @@
         display: none !important;
     }
 
+    /* Clickable controls get a pointer everywhere, including native selects,
+       labels, file inputs, date controls, and links used by HTMX. */
+    a,
+    button,
+    select,
+    summary,
+    label,
+    [role="button"],
+    [onclick],
+    input[type="checkbox"],
+    input[type="radio"],
+    input[type="file"],
+    input[type="color"],
+    input[type="range"],
+    input[type="date"],
+    input[type="time"],
+    input[type="datetime-local"],
+    input[type="month"],
+    input[type="week"],
+    input[type="submit"],
+    input[type="reset"],
+    input[type="button"],
+    input[type="image"] {
+        cursor: pointer;
+    }
+
+    button:disabled,
+    select:disabled,
+    input:disabled,
+    textarea:disabled,
+    [aria-disabled="true"] {
+        cursor: not-allowed;
+    }
+
     /* Force visible scrollbar in all browsers */
     .custom-scrollbar {
         overflow-y: scroll !important;
