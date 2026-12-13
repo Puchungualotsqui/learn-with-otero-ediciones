@@ -20,6 +20,15 @@ test('admin can log in and see the admin home', async ({ page }) => {
   expectNoPageErrors(errors);
 });
 
+test('admin can log in with the bare username admin', async ({ page }) => {
+  const errors = collectPageErrors(page);
+
+  await login(page, 'admin', ADMIN_PASSWORD);
+
+  await expect(page.getByText('Gestión de Usuarios')).toBeVisible();
+  expectNoPageErrors(errors);
+});
+
 test('wrong credentials show the generic login error', async ({ page }) => {
   await page.goto('/login');
   await page.locator('input[name="email"]').fill('student1@example.com');

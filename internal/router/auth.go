@@ -26,6 +26,10 @@ const (
 	passwordResetTTL    = 30 * time.Minute
 	codeResendCooldown  = 2 * time.Minute
 	minimumPasswordLen  = 8
+
+	// adminUsername is the single account that may sign in with a bare
+	// username instead of an email address.
+	adminUsername = "admin"
 )
 
 type registrationForm struct {
@@ -50,37 +54,43 @@ func (r *Router) handleLoginGet(w http.ResponseWriter, req *http.Request) {
 }
 
 func (r *Router) handleLoginPost(w http.ResponseWriter, req *http.Request) {
-	email, emailOK := normalizeEmail(req.FormValue("email"))
+	identifier := strings.TrimSpace(req.FormValue("email"))
 	password := req.FormValue("password")
-	if !emailOK {
+
+	// Normal sign-in is by email. The single exception is the admin account,
+	// which may also sign in with the bare username "admin".
+	email, emailOK := normalizeEmail(identifier)
+	adminLogin := !emailOK && isAdminLoginIdentifier(identifier)
+	if !emailOK && !adminLogin {
 		auth.CheckDummyPassword(password)
 		writeAuthMessage(w, "Correo o contraseña incorrectos")
 		return
 	}
 
-	limiterKey := "login|" + email + "|" + clientIP(req, r.opts.TrustProxy)
+	logIdentifier := strings.ToLower(identifier)
+	limiterKey := "login|" + logIdentifier + "|" + clientIP(req, r.opts.TrustProxy)
 	if allowed, retryAfter := r.limiter.allow(limiterKey); !allowed {
 		retrySeconds := int(retryAfter/time.Second) + 1
 		telemetry.Event(req.Context(), "login.rate_limited",
-			"email", email,
+			"identifier", logIdentifier,
 			"retry_after_seconds", retrySeconds,
 		)
 		writeAuthMessage(w, "Demasiados intentos. Intenta de nuevo más tarde.")
 		return
 	}
 
-	user, err := r.store.GetUserByEmail(email)
+	user, err := r.lookupLoginUser(email, adminLogin)
 	if err != nil {
 		r.limiter.failure(limiterKey)
 		auth.CheckDummyPassword(password)
-		telemetry.Event(req.Context(), "login.failed", "email", email, "reason", "user_not_found")
+		telemetry.Event(req.Context(), "login.failed", "identifier", logIdentifier, "reason", "user_not_found")
 		writeAuthMessage(w, "Correo o contraseña incorrectos")
 		return
 	}
 
 	if !auth.CheckPassword(user.PasswordHashed, password) {
 		r.limiter.failure(limiterKey)
-		telemetry.Event(req.Context(), "login.failed", "email", email, "reason", "bad_password")
+		telemetry.Event(req.Context(), "login.failed", "identifier", logIdentifier, "reason", "bad_password")
 		writeAuthMessage(w, "Correo o contraseña incorrectos")
 		return
 	}
@@ -526,6 +536,29 @@ func normalizeEmail(raw string) (string, bool) {
 		return "", false
 	}
 	return email, true
+}
+
+// isAdminLoginIdentifier reports whether the login input is the bare admin
+// username, which is allowed as an alternative to the admin email address.
+func isAdminLoginIdentifier(identifier string) bool {
+	return strings.EqualFold(strings.TrimSpace(identifier), adminUsername)
+}
+
+// lookupLoginUser resolves the account for a login attempt. Email logins use
+// the email address; the admin exception looks up the internal admin username
+// and only accepts a real admin account.
+func (r *Router) lookupLoginUser(email string, adminLogin bool) (*models.User, error) {
+	if !adminLogin {
+		return r.store.GetUserByEmail(email)
+	}
+	user, err := r.store.GetUser(adminUsername)
+	if err != nil {
+		return nil, err
+	}
+	if user.Role != "admin" {
+		return nil, errors.New("login: admin username does not resolve to an admin account")
+	}
+	return user, nil
 }
 
 func isSixDigitCode(code string) bool {

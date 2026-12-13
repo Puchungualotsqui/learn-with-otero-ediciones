@@ -238,6 +238,27 @@ func TestLoginCreatesSessionAndCSRFCookie(t *testing.T) {
 	}
 }
 
+func TestAdminCanLoginWithBareUsernameOnly(t *testing.T) {
+	store, app := newTestApp(t)
+	createTestUser(t, store, "student1", "student-pass", "student", "student1@example.com")
+
+	// The admin account may sign in with the bare username "admin".
+	adminForm := url.Values{"email": {"admin"}, "password": {"admin-test-password"}}
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/login", adminForm.Encode(), "", ""))
+	if redirect := rec.Header().Get("HX-Redirect"); redirect != "/" || sessionFrom(rec) == "" {
+		t.Fatalf("admin login with bare username failed: %q %s", redirect, rec.Body.String())
+	}
+
+	// Every other account must still sign in with its email address.
+	studentForm := url.Values{"email": {"student1"}, "password": {"student-pass"}}
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/login", studentForm.Encode(), "", ""))
+	if !strings.Contains(rec.Body.String(), "incorrectos") {
+		t.Fatalf("non-admin bare username login should be rejected, got %q", rec.Body.String())
+	}
+}
+
 func TestAdminRoutesRequireAdminRole(t *testing.T) {
 	store, app := newTestApp(t)
 	token, _ := csrfTokenFrom(t, app)

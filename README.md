@@ -171,8 +171,9 @@ several schools and grades, while students choose exactly one of each.
 exempt only for compatibility with an already cached login page.
 - State-changing routes are POST/PUT/DELETE only. Assignment creation is POST;
   logout is POST; registration and password reset are POST.
-- Sign-in uses the email address. New accounts remain inactive until the
-  six-digit email verification code is accepted.
+- Sign-in uses the email address. The one exception is the admin account, which
+  may also sign in with the bare username `admin`. New accounts remain inactive
+  until the six-digit email verification code is accepted.
 - Passwords are bcrypt hashes. Administrators cannot create users from the panel
   and cannot reveal passwords; users reset them with an emailed code.
 - Destructive admin actions require `ADMIN_PASSWORD` through `hx-prompt`.
