@@ -24,6 +24,13 @@ templ Home(content templ.Component) {
 
 		  <!-- Right: Actions -->
 		  <div class="flex gap-2">
+		    <a class="px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-md transition cursor-pointer"
+				href="/settings"
+				hx-get="/settings"
+				hx-push-url="true"
+				hx-target="#content">
+				     Configuración
+		    </a>
 		    <button class="px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-md transition cursor-pointer"
 				hx-push-url="true"
 				hx-get={"/calendar"}

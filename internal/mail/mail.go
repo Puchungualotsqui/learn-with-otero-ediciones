@@ -12,6 +12,7 @@ import (
 const (
 	verificationSubject = "Verifica tu correo - Aprendiendo con Otero Ediciones"
 	resetSubject        = "Restablece tu contraseña - Aprendiendo con Otero Ediciones"
+	changeSubject       = "Confirma el cambio de tu cuenta - Aprendiendo con Otero Ediciones"
 )
 
 // Sender is the outbound email contract. It is injectable so tests can capture
@@ -19,6 +20,7 @@ const (
 type Sender interface {
 	SendVerificationEmail(toEmail, fullName, code string) error
 	SendPasswordResetEmail(toEmail, fullName, code string) error
+	SendAccountChangeEmail(toEmail, fullName, changeLabel, code string) error
 }
 
 // SMTPSender sends plain-text messages through the configured SMTP server.
@@ -75,6 +77,19 @@ func (SMTPSender) SendPasswordResetEmail(toEmail, fullName, code string) error {
 		fullName, code, url.QueryEscape(toEmail),
 	)
 	return sendPlainText(toEmail, resetSubject, body)
+}
+
+func (SMTPSender) SendAccountChangeEmail(toEmail, fullName, changeLabel, code string) error {
+	body := fmt.Sprintf(
+		"Hola %s,\n\n"+
+			"Recibimos una solicitud para cambiar %s de tu cuenta.\n\n"+
+			"Tu código de confirmación es: %s\n\n"+
+			"Ingresa en https://www.aprendiendoconoteroediciones.com/settings "+
+			"y usa el código para confirmar el cambio. El código vence en 15 minutos.\n\n"+
+			"Si no solicitaste este cambio, ignora este mensaje y tu cuenta seguirá igual.",
+		fullName, changeLabel, code,
+	)
+	return sendPlainText(toEmail, changeSubject, body)
 }
 
 func sendPlainText(toEmail, subject, body string) error {

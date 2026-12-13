@@ -95,6 +95,16 @@ func New(store *sqlite.Store, b2 *storage.B2Storage, opts Options) http.Handler 
 	protected.HandleFunc("GET /{$}", r.handleHome)
 	protected.HandleFunc("GET /calendar", r.handleCalendar)
 
+	protected.HandleFunc("GET /settings", r.handleSettingsGet)
+	protected.HandleFunc("POST /settings/name", r.handleSettingsName)
+	protected.HandleFunc("POST /settings/code/name", r.handleSettingsCodeName)
+	protected.HandleFunc("POST /settings/code/password", r.handleSettingsCodePassword)
+	protected.HandleFunc("POST /settings/code/school", r.handleSettingsCodeSchool)
+	protected.HandleFunc("POST /settings/code/grade", r.handleSettingsCodeGrade)
+	protected.HandleFunc("POST /settings/password", r.handleSettingsPassword)
+	protected.HandleFunc("POST /settings/school", r.handleSettingsSchool)
+	protected.HandleFunc("POST /settings/grade", r.handleSettingsGrade)
+
 	protected.HandleFunc("GET /{class}/asignaciones", r.withClass(r.handleAssignmentsDefault))
 	protected.HandleFunc("POST /{class}/asignaciones/new", r.withClass(r.handleAssignmentNew))
 	protected.HandleFunc("DELETE /{class}/asignaciones/delete", r.withClass(r.handleAssignmentDelete))

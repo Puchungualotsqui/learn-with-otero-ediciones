@@ -101,11 +101,11 @@ never touches production. Seed accounts:
 - student: `student1@example.com` / `password`
 
 The current browser suite covers self-registration, email verification, password
-reset, email login, admin authorization, admin school management, admin class
-creation, assignment creation, student text submission, calendar HTMX navigation,
-PDF.js 6 rendering, and console/CSP errors. Asset upload and B2 integration tests
-still need a storage fake or a staging B2 bucket and are the next testing layer
-to add.
+reset, email login, account settings (profile and password), admin authorization,
+admin school management, admin class creation, assignment creation, student text
+submission, calendar HTMX navigation, PDF.js 6 rendering, and console/CSP errors.
+Asset upload and B2 integration tests still need a storage fake or a staging B2
+bucket and are the next testing layer to add.
 
 The browser suite is intentionally local-only (it mutates its own temporary DB);
 for a deployed smoke test, use a separate read-only smoke account/test rather
@@ -176,6 +176,10 @@ exempt only for compatibility with an already cached login page.
   until the six-digit email verification code is accepted.
 - Passwords are bcrypt hashes. Administrators cannot create users from the panel
   and cannot reveal passwords; users reset them with an emailed code.
+- Students and professors manage their own account from `/settings`: name,
+  password, school, and grade changes each require a six-digit code emailed to
+  the account (with the same two-minute resend cooldown). A password change
+  keeps the current session and revokes the rest.
 - Destructive admin actions require `ADMIN_PASSWORD` through `hx-prompt`.
 - Session cookies use `HttpOnly`, `SameSite=Lax`, and `Secure` when
   `COOKIE_SECURE=true`. Server-side sessions expire after 30 days; resetting a

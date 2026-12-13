@@ -241,6 +241,15 @@ func (s *Store) Migrate() error {
 			FOREIGN KEY (username) REFERENCES users(username) ON DELETE CASCADE
 		);`,
 
+		`CREATE TABLE IF NOT EXISTS account_codes (
+			username TEXT NOT NULL,
+			purpose TEXT NOT NULL,
+			code_hash TEXT NOT NULL DEFAULT '',
+			expires_at TEXT NOT NULL DEFAULT '',
+			PRIMARY KEY (username, purpose),
+			FOREIGN KEY (username) REFERENCES users(username) ON DELETE CASCADE
+		);`,
+
 		`CREATE TABLE IF NOT EXISTS classes (
 			id INTEGER PRIMARY KEY,
 			name TEXT NOT NULL,

@@ -69,8 +69,10 @@ func createTestUser(t *testing.T, store *sqlite.Store, username, password, role,
 type testMailer struct {
 	verificationCode  string
 	resetCode         string
+	changeCode        string
 	verificationSends int
 	resetSends        int
+	changeSends       int
 }
 
 func (m *testMailer) SendVerificationEmail(_, _, code string) error {
@@ -82,6 +84,12 @@ func (m *testMailer) SendVerificationEmail(_, _, code string) error {
 func (m *testMailer) SendPasswordResetEmail(_, _, code string) error {
 	m.resetCode = code
 	m.resetSends++
+	return nil
+}
+
+func (m *testMailer) SendAccountChangeEmail(_, _, _, code string) error {
+	m.changeCode = code
+	m.changeSends++
 	return nil
 }
 
@@ -845,5 +853,155 @@ func TestResendCooldown(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), "Si el correo está registrado") {
 		t.Fatalf("unexpected second forgot-password response: %q", rec.Body.String())
+	}
+}
+
+func TestSettingsNameAndPasswordChange(t *testing.T) {
+	mailer := &testMailer{}
+	store, app := newTestAppWithOptions(t, router.Options{EmailSender: mailer})
+	createTestUser(t, store, "student1", "password123", "student", "student1@example.com")
+	token, _ := csrfTokenFrom(t, app)
+	session, err := store.GenerateSession("student1")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Names require a verification code too.
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/settings/code/name", "", session, token))
+	if mailer.changeSends != 1 || mailer.changeCode == "" {
+		t.Fatalf("expected a name change code, sends=%d code=%q", mailer.changeSends, mailer.changeCode)
+	}
+	nameForm := url.Values{
+		"first_name":       {"Juan"},
+		"second_name":      {"Carlos"},
+		"first_last_name":  {"Perez"},
+		"second_last_name": {"Gomez"},
+		"code":             {mailer.changeCode},
+	}
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/settings/name", nameForm.Encode(), session, token))
+	if redirect := rec.Header().Get("HX-Redirect"); redirect != "/settings?updated=name" {
+		t.Fatalf("expected name redirect, got %q: %s", redirect, rec.Body.String())
+	}
+	updated, err := store.GetUser("student1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.FirstName != "Juan" || updated.SecondName != "Carlos" || updated.FirstLastName != "Perez" || updated.SecondLastName != "Gomez" {
+		t.Fatalf("names not updated: %+v", updated)
+	}
+
+	// A password change needs a code emailed to the account.
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/settings/code/password", "", session, token))
+	if mailer.changeSends != 2 || mailer.changeCode == "" {
+		t.Fatalf("expected a password change code, sends=%d code=%q body=%s", mailer.changeSends, mailer.changeCode, rec.Body.String())
+	}
+
+	badForm := url.Values{"password": {"newpassword1"}, "password_confirm": {"newpassword1"}, "code": {"000000"}}
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/settings/password", badForm.Encode(), session, token))
+	if !strings.Contains(rec.Body.String(), "Código incorrecto") {
+		t.Fatalf("expected wrong-code rejection, got %q", rec.Body.String())
+	}
+
+	goodForm := url.Values{"password": {"newpassword1"}, "password_confirm": {"newpassword1"}, "code": {mailer.changeCode}}
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/settings/password", goodForm.Encode(), session, token))
+	if redirect := rec.Header().Get("HX-Redirect"); redirect != "/settings?updated=password" {
+		t.Fatalf("expected password redirect, got %q: %s", redirect, rec.Body.String())
+	}
+
+	// The new password works and the old one no longer does.
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/login",
+		url.Values{"email": {"student1@example.com"}, "password": {"newpassword1"}}.Encode(), "", token))
+	if redirect := rec.Header().Get("HX-Redirect"); redirect != "/" {
+		t.Fatalf("expected login with new password, got %q: %s", redirect, rec.Body.String())
+	}
+
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/login",
+		url.Values{"email": {"student1@example.com"}, "password": {"password123"}}.Encode(), "", token))
+	if !strings.Contains(rec.Body.String(), "incorrectos") {
+		t.Fatalf("old password should be rejected, got %q", rec.Body.String())
+	}
+}
+
+func TestSettingsSchoolAndGradeChange(t *testing.T) {
+	mailer := &testMailer{}
+	store, app := newTestAppWithOptions(t, router.Options{EmailSender: mailer})
+	if err := store.CreateSchools([]string{"Colegio Nuevo"}); err != nil {
+		t.Fatal(err)
+	}
+	schools, err := store.ListSchools()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(schools) < 2 {
+		t.Fatalf("expected at least two schools, got %d", len(schools))
+	}
+
+	createTestUser(t, store, "student1", "password123", "student", "student1@example.com")
+	current, err := store.GetUser("student1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var target *models.School
+	for _, school := range schools {
+		if !current.HasSchool(school.ID) {
+			target = school
+			break
+		}
+	}
+	if target == nil {
+		t.Fatal("no alternative school to switch to")
+	}
+
+	token, _ := csrfTokenFrom(t, app)
+	session, err := store.GenerateSession("student1")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// School change with a code.
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/settings/code/school", "", session, token))
+	if mailer.changeSends != 1 || mailer.changeCode == "" {
+		t.Fatalf("expected a school change code, sends=%d code=%q", mailer.changeSends, mailer.changeCode)
+	}
+	schoolForm := url.Values{"school_id": {itoa(target.ID)}, "code": {mailer.changeCode}}
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/settings/school", schoolForm.Encode(), session, token))
+	if redirect := rec.Header().Get("HX-Redirect"); redirect != "/settings?updated=school" {
+		t.Fatalf("expected school redirect, got %q: %s", redirect, rec.Body.String())
+	}
+	updated, err := store.GetUser("student1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !updated.HasSchool(target.ID) || len(updated.Schools) != 1 {
+		t.Fatalf("school not updated: %+v", updated.Schools)
+	}
+
+	// Grade change with a code.
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/settings/code/grade", "", session, token))
+	if mailer.changeCode == "" {
+		t.Fatal("expected a grade change code")
+	}
+	gradeForm := url.Values{"grade": {"2primaria"}, "code": {mailer.changeCode}}
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/settings/grade", gradeForm.Encode(), session, token))
+	if redirect := rec.Header().Get("HX-Redirect"); redirect != "/settings?updated=grade" {
+		t.Fatalf("expected grade redirect, got %q: %s", redirect, rec.Body.String())
+	}
+	updated, err = store.GetUser("student1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !updated.HasGrade("2primaria") || len(updated.Grades) != 1 {
+		t.Fatalf("grade not updated: %+v", updated.Grades)
 	}
 }

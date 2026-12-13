@@ -24,12 +24,14 @@ type fakeMailer struct {
 	mu           sync.Mutex
 	verification map[string]string
 	reset        map[string]string
+	change       map[string]string
 }
 
 func newFakeMailer() *fakeMailer {
 	return &fakeMailer{
 		verification: make(map[string]string),
 		reset:        make(map[string]string),
+		change:       make(map[string]string),
 	}
 }
 
@@ -47,16 +49,28 @@ func (m *fakeMailer) SendPasswordResetEmail(toEmail, _ string, code string) erro
 	return nil
 }
 
+func (m *fakeMailer) SendAccountChangeEmail(toEmail, _ string, _ string, code string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.change[strings.ToLower(strings.TrimSpace(toEmail))] = code
+	return nil
+}
+
 func (m *fakeMailer) code(email, kind string) (string, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	email = strings.ToLower(strings.TrimSpace(email))
-	if kind == "reset" {
+	switch kind {
+	case "reset":
 		code, ok := m.reset[email]
 		return code, ok
+	case "change":
+		code, ok := m.change[email]
+		return code, ok
+	default:
+		code, ok := m.verification[email]
+		return code, ok
 	}
-	code, ok := m.verification[email]
-	return code, ok
 }
 
 func envOr(key, fallback string) string {
