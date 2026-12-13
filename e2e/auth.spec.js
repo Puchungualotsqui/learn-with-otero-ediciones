@@ -106,3 +106,26 @@ test('a user can reset the password with a code sent by email', async ({ page, r
   await expect(page.getByText('Tu contraseña fue actualizada')).toBeVisible();
   await login(page, email, newPassword);
 });
+
+test('registration password fields toggle visibility independently', async ({ page }) => {
+  await page.goto('/register');
+
+  const password = page.locator('#register-password');
+  const confirm = page.locator('#register-password-confirm');
+  await password.fill('password123');
+  await confirm.fill('password123');
+
+  const toggles = page.getByRole('button', { name: 'Mostrar u ocultar contraseña' });
+  await expect(toggles).toHaveCount(2);
+
+  await expect(password).toHaveAttribute('type', 'password');
+  await expect(confirm).toHaveAttribute('type', 'password');
+
+  await toggles.nth(0).click();
+  await expect(password).toHaveAttribute('type', 'text');
+  await expect(confirm).toHaveAttribute('type', 'password');
+
+  await toggles.nth(1).click();
+  await expect(password).toHaveAttribute('type', 'text');
+  await expect(confirm).toHaveAttribute('type', 'text');
+});

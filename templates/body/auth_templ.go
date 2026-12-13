@@ -41,6 +41,31 @@ func AuthBackground() templ.Component {
 	})
 }
 
+func PasswordToggleButton() templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<button type=\"button\" @click=\"show = !show\" aria-label=\"Mostrar u ocultar contraseña\" title=\"Mostrar u ocultar contraseña\" class=\"cursor-pointer absolute inset-y-0 right-0 flex items-center pr-4 text-gray-400 hover:text-red-500 transition-colors focus:outline-none\"><svg x-show=\"!show\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke-width=\"1.5\" stroke=\"currentColor\" class=\"w-5 h-5\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z\"></path> <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z\"></path></svg> <svg x-show=\"show\" x-cloak xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke-width=\"1.5\" stroke=\"currentColor\" class=\"w-5 h-5\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88\"></path></svg></button>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
 func Auth(notice string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -62,30 +87,38 @@ func Auth(notice string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div class=\"relative z-10 w-full max-w-md px-6\"><div class=\"backdrop-blur-md bg-white/10 border border-white/20 shadow-xl rounded-3xl p-8\"><!-- Branding --><h1 class=\"text-3xl font-bold text-center text-white tracking-wide\">Aprendiendo con <span class=\"text-red-500\">Otero Ediciones</span></h1><div class=\"w-16 h-1 bg-red-500 mx-auto mt-3 rounded-full\"></div><p class=\"text-center text-gray-200 mt-4\">Bienvenido, ingresa con tu correo</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<div class=\"relative z-10 w-full max-w-md px-6\"><div class=\"backdrop-blur-md bg-white/10 border border-white/20 shadow-xl rounded-3xl p-8\"><!-- Branding --><h1 class=\"text-3xl font-bold text-center text-white tracking-wide\">Aprendiendo con <span class=\"text-red-500\">Otero Ediciones</span></h1><div class=\"w-16 h-1 bg-red-500 mx-auto mt-3 rounded-full\"></div><p class=\"text-center text-gray-200 mt-4\">Bienvenido, ingresa con tu correo</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if notice != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<div class=\"mt-4 rounded-xl bg-green-500/20 border border-green-300/30 px-4 py-3 text-sm text-green-100\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<div class=\"mt-4 rounded-xl bg-green-500/20 border border-green-300/30 px-4 py-3 text-sm text-green-100\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var3 string
-			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(notice)
+			var templ_7745c5c3_Var4 string
+			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(notice)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 37, Col: 13}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 53, Col: 13}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<!-- Form --><form hx-post=\"/login\" hx-target=\"#login-msg\" hx-swap=\"innerHTML\" class=\"mt-8 space-y-5\"><!-- Email or admin username --><div><input type=\"text\" name=\"email\" placeholder=\"Correo electrónico o admin\" autocomplete=\"username\" autocapitalize=\"none\" spellcheck=\"false\" inputmode=\"email\" class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\" required></div><!-- Password --><div class=\"relative w-full\" x-data=\"{ show: false }\"><input :type=\"show ? 'text' : 'password'\" name=\"password\" placeholder=\"Contraseña\" autocomplete=\"current-password\" class=\"w-full px-4 py-3 pr-12 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\" required> <button type=\"button\" @click=\"show = !show\" aria-label=\"Mostrar u ocultar contraseña\" title=\"Mostrar u ocultar contraseña\" class=\"cursor-pointer absolute inset-y-0 right-0 flex items-center pr-4 text-gray-400 hover:text-red-500 transition-colors focus:outline-none\"><svg x-show=\"!show\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke-width=\"1.5\" stroke=\"currentColor\" class=\"w-5 h-5\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z\"></path> <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z\"></path></svg> <svg x-show=\"show\" x-cloak xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 24 24\" stroke-width=\"1.5\" stroke=\"currentColor\" class=\"w-5 h-5\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88\"></path></svg></button></div><div class=\"flex justify-end\"><a href=\"/forgot-password\" class=\"text-sm text-gray-300 hover:text-white underline\">Olvidé mi contraseña</a></div><!-- Button --><button type=\"submit\" class=\"w-full py-3 rounded-full bg-gradient-to-r from-red-500 to-red-700 text-white font-semibold shadow-lg hover:scale-105 transform transition duration-200 cursor-pointer\">Iniciar sesión</button></form><!-- Message area --><div id=\"login-msg\" aria-live=\"polite\" class=\"text-center mt-4 text-sm text-red-300\"></div><div class=\"text-center mt-6 text-sm text-gray-300\">¿No tienes cuenta? <a href=\"/register\" class=\"font-medium text-red-300 hover:text-red-200 underline\">Regístrate</a></div></div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<!-- Form --><form hx-post=\"/login\" hx-target=\"#login-msg\" hx-swap=\"innerHTML\" class=\"mt-8 space-y-5\"><!-- Email or admin username --><div><input type=\"text\" name=\"email\" placeholder=\"Correo electrónico o admin\" autocomplete=\"username\" autocapitalize=\"none\" spellcheck=\"false\" inputmode=\"email\" class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\" required></div><!-- Password --><div class=\"relative w-full\" x-data=\"{ show: false }\"><input type=\"password\" :type=\"show ? 'text' : 'password'\" name=\"password\" placeholder=\"Contraseña\" autocomplete=\"current-password\" class=\"w-full px-4 py-3 pr-12 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\" required>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = PasswordToggleButton().Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</div><div class=\"flex justify-end\"><a href=\"/forgot-password\" class=\"text-sm text-gray-300 hover:text-white underline\">Olvidé mi contraseña</a></div><!-- Button --><button type=\"submit\" class=\"w-full py-3 rounded-full bg-gradient-to-r from-red-500 to-red-700 text-white font-semibold shadow-lg hover:scale-105 transform transition duration-200 cursor-pointer\">Iniciar sesión</button></form><!-- Message area --><div id=\"login-msg\" aria-live=\"polite\" class=\"text-center mt-4 text-sm text-red-300\"></div><div class=\"text-center mt-6 text-sm text-gray-300\">¿No tienes cuenta? <a href=\"/register\" class=\"font-medium text-red-300 hover:text-red-200 underline\">Regístrate</a></div></div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -114,67 +147,47 @@ func Register(schools []*models.School, message string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<div class=\"relative z-10 w-full max-w-2xl px-4 py-8\"><div class=\"backdrop-blur-md bg-white/10 border border-white/20 shadow-xl rounded-3xl p-6 md:p-8 max-h-[90vh] overflow-y-auto\"><h1 class=\"text-2xl md:text-3xl font-bold text-center text-white tracking-wide\">Crea tu cuenta en <span class=\"text-red-500\">Otero Ediciones</span></h1><div class=\"w-16 h-1 bg-red-500 mx-auto mt-3 rounded-full\"></div><p class=\"text-center text-gray-200 mt-3 text-sm\">Regístrate con tu correo. Enviaremos un código para verificarlo.</p><form hx-post=\"/register\" hx-target=\"#register-msg\" hx-swap=\"innerHTML\" hx-disabled-elt=\"find button[type='submit']\" x-data=\"{ role: 'student' }\" class=\"mt-6 grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-4\"><!-- Role --><div class=\"md:col-span-2\"><span class=\"block text-sm font-medium text-gray-200 mb-2\">Me registro como</span><div class=\"grid grid-cols-2 gap-3\"><label class=\"flex items-center gap-2 rounded-xl bg-white/10 border border-white/20 px-4 py-3 cursor-pointer text-white\"><input type=\"radio\" name=\"role\" value=\"student\" x-model=\"role\" class=\"radio radio-sm radio-error\" checked> <span class=\"text-sm font-medium\">Estudiante</span></label> <label class=\"flex items-center gap-2 rounded-xl bg-white/10 border border-white/20 px-4 py-3 cursor-pointer text-white\"><input type=\"radio\" name=\"role\" value=\"professor\" x-model=\"role\" class=\"radio radio-sm radio-error\"> <span class=\"text-sm font-medium\">Profesor</span></label></div></div><!-- Email --><div class=\"flex flex-col md:col-span-2\"><label for=\"register-email\" class=\"text-sm font-medium text-gray-200 mb-1\">Correo electrónico</label> <input id=\"register-email\" type=\"email\" name=\"email\" placeholder=\"nombre@correo.com\" autocomplete=\"email\" autocapitalize=\"none\" spellcheck=\"false\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\"></div><!-- Names --><div class=\"flex flex-col\"><label for=\"register-first-name\" class=\"text-sm font-medium text-gray-200 mb-1\">Primer nombre</label> <input id=\"register-first-name\" type=\"text\" name=\"first_name\" placeholder=\"Ej: Juan\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\"></div><div class=\"flex flex-col\"><label for=\"register-second-name\" class=\"text-sm font-medium text-gray-200 mb-1\">Segundo nombre (opcional)</label> <input id=\"register-second-name\" type=\"text\" name=\"second_name\" placeholder=\"Ej: Carlos\" class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\"></div><div class=\"flex flex-col\"><label for=\"register-first-last-name\" class=\"text-sm font-medium text-gray-200 mb-1\">Primer apellido</label> <input id=\"register-first-last-name\" type=\"text\" name=\"first_last_name\" placeholder=\"Ej: Pérez\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\"></div><div class=\"flex flex-col\"><label for=\"register-second-last-name\" class=\"text-sm font-medium text-gray-200 mb-1\">Segundo apellido</label> <input id=\"register-second-last-name\" type=\"text\" name=\"second_last_name\" placeholder=\"Ej: Gómez\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\"></div><!-- Phone --><div class=\"flex flex-col\"><label for=\"register-phone\" class=\"text-sm font-medium text-gray-200 mb-1\">Teléfono</label> <input id=\"register-phone\" type=\"tel\" name=\"phone\" inputmode=\"tel\" placeholder=\"Ej: 72123456\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\"></div><!-- Passwords --><div class=\"flex flex-col md:col-span-2\"><label for=\"register-password\" class=\"text-sm font-medium text-gray-200 mb-1\">Contraseña</label> <input id=\"register-password\" type=\"password\" name=\"password\" autocomplete=\"new-password\" minlength=\"8\" placeholder=\"Mínimo 8 caracteres\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\"></div><div class=\"flex flex-col md:col-span-2\"><label for=\"register-password-confirm\" class=\"text-sm font-medium text-gray-200 mb-1\">Repite la contraseña</label> <input id=\"register-password-confirm\" type=\"password\" name=\"password_confirm\" autocomplete=\"new-password\" minlength=\"8\" placeholder=\"Repite la contraseña\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\"></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<div class=\"relative z-10 w-full max-w-2xl px-4 py-8\"><div class=\"backdrop-blur-md bg-white/10 border border-white/20 shadow-xl rounded-3xl p-6 md:p-8 max-h-[90vh] overflow-y-auto\"><h1 class=\"text-2xl md:text-3xl font-bold text-center text-white tracking-wide\">Crea tu cuenta en <span class=\"text-red-500\">Otero Ediciones</span></h1><div class=\"w-16 h-1 bg-red-500 mx-auto mt-3 rounded-full\"></div><p class=\"text-center text-gray-200 mt-3 text-sm\">Regístrate con tu correo. Enviaremos un código para verificarlo.</p><form hx-post=\"/register\" hx-target=\"#register-msg\" hx-swap=\"innerHTML\" hx-disabled-elt=\"find button[type='submit']\" x-data=\"{ role: 'student' }\" class=\"mt-6 grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-4\"><!-- Role --><div class=\"md:col-span-2\"><span class=\"block text-sm font-medium text-gray-200 mb-2\">Me registro como</span><div class=\"grid grid-cols-2 gap-3\"><label class=\"flex items-center gap-2 rounded-xl bg-white/10 border border-white/20 px-4 py-3 cursor-pointer text-white\"><input type=\"radio\" name=\"role\" value=\"student\" x-model=\"role\" class=\"radio radio-sm radio-error\" checked> <span class=\"text-sm font-medium\">Estudiante</span></label> <label class=\"flex items-center gap-2 rounded-xl bg-white/10 border border-white/20 px-4 py-3 cursor-pointer text-white\"><input type=\"radio\" name=\"role\" value=\"professor\" x-model=\"role\" class=\"radio radio-sm radio-error\"> <span class=\"text-sm font-medium\">Profesor</span></label></div></div><!-- Email --><div class=\"flex flex-col md:col-span-2\"><label for=\"register-email\" class=\"text-sm font-medium text-gray-200 mb-1\">Correo electrónico</label> <input id=\"register-email\" type=\"email\" name=\"email\" placeholder=\"nombre@correo.com\" autocomplete=\"email\" autocapitalize=\"none\" spellcheck=\"false\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\"></div><!-- Names --><div class=\"flex flex-col\"><label for=\"register-first-name\" class=\"text-sm font-medium text-gray-200 mb-1\">Primer nombre</label> <input id=\"register-first-name\" type=\"text\" name=\"first_name\" placeholder=\"Ej: Juan\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\"></div><div class=\"flex flex-col\"><label for=\"register-second-name\" class=\"text-sm font-medium text-gray-200 mb-1\">Segundo nombre (opcional)</label> <input id=\"register-second-name\" type=\"text\" name=\"second_name\" placeholder=\"Ej: Carlos\" class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\"></div><div class=\"flex flex-col\"><label for=\"register-first-last-name\" class=\"text-sm font-medium text-gray-200 mb-1\">Primer apellido</label> <input id=\"register-first-last-name\" type=\"text\" name=\"first_last_name\" placeholder=\"Ej: Pérez\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\"></div><div class=\"flex flex-col\"><label for=\"register-second-last-name\" class=\"text-sm font-medium text-gray-200 mb-1\">Segundo apellido</label> <input id=\"register-second-last-name\" type=\"text\" name=\"second_last_name\" placeholder=\"Ej: Gómez\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\"></div><!-- Phone --><div class=\"flex flex-col\"><label for=\"register-phone\" class=\"text-sm font-medium text-gray-200 mb-1\">Teléfono</label> <input id=\"register-phone\" type=\"tel\" name=\"phone\" inputmode=\"tel\" placeholder=\"Ej: 72123456\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\"></div><!-- Passwords --><div class=\"flex flex-col md:col-span-2\"><label for=\"register-password\" class=\"text-sm font-medium text-gray-200 mb-1\">Contraseña</label><div class=\"relative w-full\" x-data=\"{ show: false }\"><input id=\"register-password\" type=\"password\" :type=\"show ? 'text' : 'password'\" name=\"password\" autocomplete=\"new-password\" minlength=\"8\" placeholder=\"Mínimo 8 caracteres\" required class=\"w-full px-4 py-3 pr-12 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = PasswordToggleButton().Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</div></div><div class=\"flex flex-col md:col-span-2\"><label for=\"register-password-confirm\" class=\"text-sm font-medium text-gray-200 mb-1\">Repite la contraseña</label><div class=\"relative w-full\" x-data=\"{ show: false }\"><input id=\"register-password-confirm\" type=\"password\" :type=\"show ? 'text' : 'password'\" name=\"password_confirm\" autocomplete=\"new-password\" minlength=\"8\" placeholder=\"Repite la contraseña\" required class=\"w-full px-4 py-3 pr-12 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = PasswordToggleButton().Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if len(schools) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<div class=\"md:col-span-2 rounded-xl bg-yellow-500/20 border border-yellow-300/40 px-4 py-3 text-sm text-yellow-100\">Aún no hay colegios disponibles. Pide al administrador que registre uno antes de crear tu cuenta.</div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<div class=\"md:col-span-2 rounded-xl bg-yellow-500/20 border border-yellow-300/40 px-4 py-3 text-sm text-yellow-100\">Aún no hay colegios disponibles. Pide al administrador que registre uno antes de crear tu cuenta.</div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<!-- Student: one school and one grade --><div x-show=\"role === 'student'\" class=\"md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4\"><div class=\"flex flex-col\"><label for=\"register-school\" class=\"text-sm font-medium text-gray-200 mb-1\">Colegio</label> <select id=\"register-school\" name=\"school_id\" required :disabled=\"role !== 'student'\" class=\"select select-bordered w-full bg-white text-gray-800 border-gray-200 focus:border-red-500 text-sm\"><option value=\"\" disabled selected>Seleccionar colegio...</option> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<!-- Student: one school and one grade --><div x-show=\"role === 'student'\" class=\"md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4\"><div class=\"flex flex-col\"><label for=\"register-school\" class=\"text-sm font-medium text-gray-200 mb-1\">Colegio</label> <select id=\"register-school\" name=\"school_id\" required :disabled=\"role !== 'student'\" class=\"select select-bordered w-full bg-white text-gray-800 border-gray-200 focus:border-red-500 text-sm\"><option value=\"\" disabled selected>Seleccionar colegio...</option> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		for _, school := range schools {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<option value=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var5 string
-			templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression(strconv.Itoa(school.ID)).Resolve(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 198, Col: 47}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "\">")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var6 string
-			templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(school.Name)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 198, Col: 63}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "</option>")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</select></div><div class=\"flex flex-col\"><label for=\"register-grade\" class=\"text-sm font-medium text-gray-200 mb-1\">Grado</label> <select id=\"register-grade\" name=\"grade\" required :disabled=\"role !== 'student'\" class=\"select select-bordered w-full bg-white text-gray-800 border-gray-200 focus:border-red-500 text-sm\"><option value=\"\" disabled selected>Seleccionar grado...</option> ")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		for _, grade := range sqlite.Grades {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<option value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var7 string
-			templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression(grade).Resolve(ctx)
+			var templ_7745c5c3_Var6 string
+			templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression(strconv.Itoa(school.ID)).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 209, Col: 29}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 206, Col: 47}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -182,12 +195,12 @@ func Register(schools []*models.School, message string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var8 string
-			templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(models.GradeLabel(grade))
+			var templ_7745c5c3_Var7 string
+			templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(school.Name)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 209, Col: 58}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 206, Col: 63}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -196,63 +209,63 @@ func Register(schools []*models.School, message string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</select></div></div><!-- Professor: multiple schools and grades --><div x-show=\"role === 'professor'\" x-cloak class=\"md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4\"><div class=\"flex flex-col\"><span class=\"text-sm font-medium text-gray-200 mb-1\">Colegios (puedes elegir varios)</span><div class=\"rounded-xl bg-white/10 border border-white/20 p-3 max-h-40 overflow-y-auto space-y-2\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</select></div><div class=\"flex flex-col\"><label for=\"register-grade\" class=\"text-sm font-medium text-gray-200 mb-1\">Grado</label> <select id=\"register-grade\" name=\"grade\" required :disabled=\"role !== 'student'\" class=\"select select-bordered w-full bg-white text-gray-800 border-gray-200 focus:border-red-500 text-sm\"><option value=\"\" disabled selected>Seleccionar grado...</option> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		for _, grade := range sqlite.Grades {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<option value=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var8 string
+			templ_7745c5c3_Var8, templ_7745c5c3_Err = templruntime.NewAttributeExpression(grade).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 217, Col: 29}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var9 string
+			templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(models.GradeLabel(grade))
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 217, Col: 58}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</option>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "</select></div></div><!-- Professor: multiple schools and grades --><div x-show=\"role === 'professor'\" x-cloak class=\"md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4\"><div class=\"flex flex-col\"><span class=\"text-sm font-medium text-gray-200 mb-1\">Colegios (puedes elegir varios)</span><div class=\"rounded-xl bg-white/10 border border-white/20 p-3 max-h-40 overflow-y-auto space-y-2\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if len(schools) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<span class=\"text-sm text-gray-300 italic\">Sin colegios disponibles</span> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<span class=\"text-sm text-gray-300 italic\">Sin colegios disponibles</span> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
 		for _, school := range schools {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<label class=\"flex items-center gap-2 text-sm text-white cursor-pointer\"><input type=\"checkbox\" name=\"school_ids\" value=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var9 string
-			templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.NewAttributeExpression(strconv.Itoa(school.ID)).Resolve(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 225, Col: 81}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var9)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\" :disabled=\"role !== 'professor'\" class=\"checkbox checkbox-sm checkbox-error\"> <span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "<label class=\"flex items-center gap-2 text-sm text-white cursor-pointer\"><input type=\"checkbox\" name=\"school_ids\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var10 string
-			templ_7745c5c3_Var10, templ_7745c5c3_Err = templ.JoinStringErrs(school.Name)
+			templ_7745c5c3_Var10, templ_7745c5c3_Err = templruntime.NewAttributeExpression(strconv.Itoa(school.ID)).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 228, Col: 28}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 233, Col: 81}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var10))
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "</span></label>")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</div></div><div class=\"flex flex-col\"><span class=\"text-sm font-medium text-gray-200 mb-1\">Grados (puedes elegir varios)</span><div class=\"rounded-xl bg-white/10 border border-white/20 p-3 max-h-40 overflow-y-auto grid grid-cols-2 gap-2\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		for _, grade := range sqlite.Grades {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "<label class=\"flex items-center gap-2 text-sm text-white cursor-pointer\"><input type=\"checkbox\" name=\"grades\" value=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var11 string
-			templ_7745c5c3_Var11, templ_7745c5c3_Err = templruntime.NewAttributeExpression(grade).Resolve(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 238, Col: 59}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var11)
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var10)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -260,12 +273,12 @@ func Register(schools []*models.School, message string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var12 string
-			templ_7745c5c3_Var12, templ_7745c5c3_Err = templ.JoinStringErrs(models.GradeLabel(grade))
+			var templ_7745c5c3_Var11 string
+			templ_7745c5c3_Var11, templ_7745c5c3_Err = templ.JoinStringErrs(school.Name)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 241, Col: 41}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 236, Col: 28}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var12))
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var11))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -274,17 +287,53 @@ func Register(schools []*models.School, message string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "</div></div></div><!-- Submit --><div class=\"md:col-span-2 pt-2\"><button type=\"submit\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "</div></div><div class=\"flex flex-col\"><span class=\"text-sm font-medium text-gray-200 mb-1\">Grados (puedes elegir varios)</span><div class=\"rounded-xl bg-white/10 border border-white/20 p-3 max-h-40 overflow-y-auto grid grid-cols-2 gap-2\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if len(schools) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, " disabled")
+		for _, grade := range sqlite.Grades {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "<label class=\"flex items-center gap-2 text-sm text-white cursor-pointer\"><input type=\"checkbox\" name=\"grades\" value=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var12 string
+			templ_7745c5c3_Var12, templ_7745c5c3_Err = templruntime.NewAttributeExpression(grade).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 246, Col: 59}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var12)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "\" :disabled=\"role !== 'professor'\" class=\"checkbox checkbox-sm checkbox-error\"> <span>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var13 string
+			templ_7745c5c3_Var13, templ_7745c5c3_Err = templ.JoinStringErrs(models.GradeLabel(grade))
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 249, Col: 41}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var13))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "</span></label>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, " class=\"w-full py-3 rounded-full bg-gradient-to-r from-red-500 to-red-700 text-white font-semibold shadow-lg hover:scale-[1.01] transform transition duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed\">Crear cuenta</button></div></form><!-- Message area --><div id=\"register-msg\" aria-live=\"polite\" class=\"text-center mt-4 text-sm text-red-300\"></div><div class=\"text-center mt-6 text-sm text-gray-300\">¿Ya tienes cuenta? <a href=\"/login\" class=\"font-medium text-red-300 hover:text-red-200 underline\">Inicia sesión</a></div></div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "</div></div></div><!-- Submit --><div class=\"md:col-span-2 pt-2\"><button type=\"submit\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if len(schools) == 0 {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, " disabled")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, " class=\"w-full py-3 rounded-full bg-gradient-to-r from-red-500 to-red-700 text-white font-semibold shadow-lg hover:scale-[1.01] transform transition duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed\">Crear cuenta</button></div></form><!-- Message area --><div id=\"register-msg\" aria-live=\"polite\" class=\"text-center mt-4 text-sm text-red-300\"></div><div class=\"text-center mt-6 text-sm text-gray-300\">¿Ya tienes cuenta? <a href=\"/login\" class=\"font-medium text-red-300 hover:text-red-200 underline\">Inicia sesión</a></div></div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -313,94 +362,94 @@ func Verify(email string, message string, resendAfter int) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "<div class=\"relative z-10 w-full max-w-md px-6\" x-data=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "<div class=\"relative z-10 w-full max-w-md px-6\" x-data=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var14 string
-		templ_7745c5c3_Var14, templ_7745c5c3_Err = templruntime.NewAttributeExpression("resendTimer(" + strconv.Itoa(resendAfter) + ")").Resolve(ctx)
+		var templ_7745c5c3_Var15 string
+		templ_7745c5c3_Var15, templ_7745c5c3_Err = templruntime.NewAttributeExpression("resendTimer(" + strconv.Itoa(resendAfter) + ")").Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 272, Col: 59}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 280, Col: 59}
 		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var14)
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var15)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "\" @resend-cooldown.window=\"startCooldown(($event.detail && $event.detail.seconds) || 120)\"><div class=\"backdrop-blur-md bg-white/10 border border-white/20 shadow-xl rounded-3xl p-8\"><h1 class=\"text-2xl md:text-3xl font-bold text-center text-white tracking-wide\">Verifica tu <span class=\"text-red-500\">correo</span></h1><div class=\"w-16 h-1 bg-red-500 mx-auto mt-3 rounded-full\"></div><p class=\"text-center text-gray-200 mt-4 text-sm\">Enviamos un código de 6 dígitos. Ingrésalo para activar tu cuenta.</p><form hx-post=\"/verify\" hx-target=\"#verify-msg\" hx-swap=\"innerHTML\" class=\"mt-6 space-y-4\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "\" @resend-cooldown.window=\"startCooldown(($event.detail && $event.detail.seconds) || 120)\"><div class=\"backdrop-blur-md bg-white/10 border border-white/20 shadow-xl rounded-3xl p-8\"><h1 class=\"text-2xl md:text-3xl font-bold text-center text-white tracking-wide\">Verifica tu <span class=\"text-red-500\">correo</span></h1><div class=\"w-16 h-1 bg-red-500 mx-auto mt-3 rounded-full\"></div><p class=\"text-center text-gray-200 mt-4 text-sm\">Enviamos un código de 6 dígitos. Ingrésalo para activar tu cuenta.</p><form hx-post=\"/verify\" hx-target=\"#verify-msg\" hx-swap=\"innerHTML\" class=\"mt-6 space-y-4\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if email == "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<div class=\"flex flex-col\"><label for=\"verify-email\" class=\"text-sm font-medium text-gray-200 mb-1\">Correo electrónico</label> <input id=\"verify-email\" type=\"email\" name=\"email\" placeholder=\"nombre@correo.com\" autocomplete=\"email\" autocapitalize=\"none\" spellcheck=\"false\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\"></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "<div class=\"flex flex-col\"><label for=\"verify-email\" class=\"text-sm font-medium text-gray-200 mb-1\">Correo electrónico</label> <input id=\"verify-email\" type=\"email\" name=\"email\" placeholder=\"nombre@correo.com\" autocomplete=\"email\" autocapitalize=\"none\" spellcheck=\"false\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\"></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "<input type=\"hidden\" name=\"email\" value=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var15 string
-			templ_7745c5c3_Var15, templ_7745c5c3_Err = templruntime.NewAttributeExpression(email).Resolve(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 293, Col: 52}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var15)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "\"><div class=\"rounded-xl bg-white/10 border border-white/20 px-4 py-3 text-sm text-gray-200 text-center break-all\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "<input type=\"hidden\" name=\"email\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var16 string
-			templ_7745c5c3_Var16, templ_7745c5c3_Err = templ.JoinStringErrs(email)
+			templ_7745c5c3_Var16, templ_7745c5c3_Err = templruntime.NewAttributeExpression(email).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 295, Col: 13}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 301, Col: 52}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var16))
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "</div>")
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var16)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "<div class=\"flex flex-col\"><label for=\"verify-code\" class=\"text-sm font-medium text-gray-200 mb-1\">Código de verificación</label> <input id=\"verify-code\" type=\"text\" name=\"code\" inputmode=\"numeric\" pattern=\"[0-9]{6}\" maxlength=\"6\" placeholder=\"123456\" autocomplete=\"one-time-code\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 text-center tracking-[0.4em] text-lg font-semibold focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-400 caret-red-500 text-gray-800\"></div><button type=\"submit\" class=\"w-full py-3 rounded-full bg-gradient-to-r from-red-500 to-red-700 text-white font-semibold shadow-lg hover:scale-105 transform transition duration-200 cursor-pointer\">Verificar cuenta</button> ")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		if email != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "<button type=\"button\" hx-post=\"/verify/resend\" hx-include=\"closest form\" hx-target=\"#verify-msg\" hx-swap=\"innerHTML\" :disabled=\"remaining > 0\" class=\"w-full py-2 rounded-full bg-white/10 border border-white/30 text-white text-sm font-medium hover:bg-white/20 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed\"><span x-text=\"remaining > 0 ? 'Reenviar en ' + format() : 'Reenviar código'\">Reenviar código</span></button><p class=\"text-xs text-gray-300 text-center\">Si no recibiste el código, revisa spam o reenvíalo en unos minutos.</p>")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "</form><div id=\"verify-msg\" aria-live=\"polite\" class=\"text-center mt-4 text-sm text-red-300\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		if message != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "<p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "\"><div class=\"rounded-xl bg-white/10 border border-white/20 px-4 py-3 text-sm text-gray-200 text-center break-all\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var17 string
-			templ_7745c5c3_Var17, templ_7745c5c3_Err = templ.JoinStringErrs(message)
+			templ_7745c5c3_Var17, templ_7745c5c3_Err = templ.JoinStringErrs(email)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 327, Col: 17}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 303, Col: 13}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var17))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "</div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "</div><div class=\"text-center mt-6 text-sm text-gray-300\"><a href=\"/login\" class=\"font-medium text-red-300 hover:text-red-200 underline\">Volver a iniciar sesión</a></div></div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "<div class=\"flex flex-col\"><label for=\"verify-code\" class=\"text-sm font-medium text-gray-200 mb-1\">Código de verificación</label> <input id=\"verify-code\" type=\"text\" name=\"code\" inputmode=\"numeric\" pattern=\"[0-9]{6}\" maxlength=\"6\" placeholder=\"123456\" autocomplete=\"one-time-code\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 text-center tracking-[0.4em] text-lg font-semibold focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-400 caret-red-500 text-gray-800\"></div><button type=\"submit\" class=\"w-full py-3 rounded-full bg-gradient-to-r from-red-500 to-red-700 text-white font-semibold shadow-lg hover:scale-105 transform transition duration-200 cursor-pointer\">Verificar cuenta</button> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if email != "" {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "<button type=\"button\" hx-post=\"/verify/resend\" hx-include=\"closest form\" hx-target=\"#verify-msg\" hx-swap=\"innerHTML\" :disabled=\"remaining > 0\" class=\"w-full py-2 rounded-full bg-white/10 border border-white/30 text-white text-sm font-medium hover:bg-white/20 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed\"><span x-text=\"remaining > 0 ? 'Reenviar en ' + format() : 'Reenviar código'\">Reenviar código</span></button><p class=\"text-xs text-gray-300 text-center\">Si no recibiste el código, revisa spam o reenvíalo en unos minutos.</p>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "</form><div id=\"verify-msg\" aria-live=\"polite\" class=\"text-center mt-4 text-sm text-red-300\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if message != "" {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "<p>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var18 string
+			templ_7745c5c3_Var18, templ_7745c5c3_Err = templ.JoinStringErrs(message)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 335, Col: 17}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var18))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "</p>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "</div><div class=\"text-center mt-6 text-sm text-gray-300\"><a href=\"/login\" class=\"font-medium text-red-300 hover:text-red-200 underline\">Volver a iniciar sesión</a></div></div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -429,30 +478,30 @@ func ForgotPassword(message string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "<div class=\"relative z-10 w-full max-w-md px-6\"><div class=\"backdrop-blur-md bg-white/10 border border-white/20 shadow-xl rounded-3xl p-8\"><h1 class=\"text-2xl md:text-3xl font-bold text-center text-white tracking-wide\">Recuperar <span class=\"text-red-500\">contraseña</span></h1><div class=\"w-16 h-1 bg-red-500 mx-auto mt-3 rounded-full\"></div><p class=\"text-center text-gray-200 mt-4 text-sm\">Ingresa tu correo y enviaremos un código para restablecer tu contraseña.</p><form hx-post=\"/forgot-password\" hx-target=\"#forgot-msg\" hx-swap=\"innerHTML\" class=\"mt-6 space-y-4\"><div class=\"flex flex-col\"><label for=\"forgot-email\" class=\"text-sm font-medium text-gray-200 mb-1\">Correo electrónico</label> <input id=\"forgot-email\" type=\"email\" name=\"email\" placeholder=\"nombre@correo.com\" autocomplete=\"email\" autocapitalize=\"none\" spellcheck=\"false\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\"></div><button type=\"submit\" class=\"w-full py-3 rounded-full bg-gradient-to-r from-red-500 to-red-700 text-white font-semibold shadow-lg hover:scale-105 transform transition duration-200 cursor-pointer\">Enviar código</button></form><div id=\"forgot-msg\" aria-live=\"polite\" class=\"text-center mt-4 text-sm text-red-300\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "<div class=\"relative z-10 w-full max-w-md px-6\"><div class=\"backdrop-blur-md bg-white/10 border border-white/20 shadow-xl rounded-3xl p-8\"><h1 class=\"text-2xl md:text-3xl font-bold text-center text-white tracking-wide\">Recuperar <span class=\"text-red-500\">contraseña</span></h1><div class=\"w-16 h-1 bg-red-500 mx-auto mt-3 rounded-full\"></div><p class=\"text-center text-gray-200 mt-4 text-sm\">Ingresa tu correo y enviaremos un código para restablecer tu contraseña.</p><form hx-post=\"/forgot-password\" hx-target=\"#forgot-msg\" hx-swap=\"innerHTML\" class=\"mt-6 space-y-4\"><div class=\"flex flex-col\"><label for=\"forgot-email\" class=\"text-sm font-medium text-gray-200 mb-1\">Correo electrónico</label> <input id=\"forgot-email\" type=\"email\" name=\"email\" placeholder=\"nombre@correo.com\" autocomplete=\"email\" autocapitalize=\"none\" spellcheck=\"false\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\"></div><button type=\"submit\" class=\"w-full py-3 rounded-full bg-gradient-to-r from-red-500 to-red-700 text-white font-semibold shadow-lg hover:scale-105 transform transition duration-200 cursor-pointer\">Enviar código</button></form><div id=\"forgot-msg\" aria-live=\"polite\" class=\"text-center mt-4 text-sm text-red-300\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if message != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "<p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "<p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var19 string
-			templ_7745c5c3_Var19, templ_7745c5c3_Err = templ.JoinStringErrs(message)
+			var templ_7745c5c3_Var20 string
+			templ_7745c5c3_Var20, templ_7745c5c3_Err = templ.JoinStringErrs(message)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 367, Col: 17}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 375, Col: 17}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var19))
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var20))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "</div><div class=\"text-center mt-6 text-sm text-gray-300\"><a href=\"/login\" class=\"font-medium text-red-300 hover:text-red-200 underline\">Volver a iniciar sesión</a></div></div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "</div><div class=\"text-center mt-6 text-sm text-gray-300\"><a href=\"/login\" class=\"font-medium text-red-300 hover:text-red-200 underline\">Volver a iniciar sesión</a></div></div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -481,94 +530,94 @@ func ResetPassword(email string, message string, resendAfter int) templ.Componen
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "<div class=\"relative z-10 w-full max-w-md px-6\" x-data=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "<div class=\"relative z-10 w-full max-w-md px-6\" x-data=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var21 string
-		templ_7745c5c3_Var21, templ_7745c5c3_Err = templruntime.NewAttributeExpression("resendTimer(" + strconv.Itoa(resendAfter) + ")").Resolve(ctx)
+		var templ_7745c5c3_Var22 string
+		templ_7745c5c3_Var22, templ_7745c5c3_Err = templruntime.NewAttributeExpression("resendTimer(" + strconv.Itoa(resendAfter) + ")").Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 382, Col: 59}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 390, Col: 59}
 		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var21)
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var22)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "\" @resend-cooldown.window=\"startCooldown(($event.detail && $event.detail.seconds) || 120)\"><div class=\"backdrop-blur-md bg-white/10 border border-white/20 shadow-xl rounded-3xl p-8\"><h1 class=\"text-2xl md:text-3xl font-bold text-center text-white tracking-wide\">Nueva <span class=\"text-red-500\">contraseña</span></h1><div class=\"w-16 h-1 bg-red-500 mx-auto mt-3 rounded-full\"></div><p class=\"text-center text-gray-200 mt-4 text-sm\">Ingresa el código que enviamos a tu correo y elige una nueva contraseña.</p><form hx-post=\"/reset-password\" hx-target=\"#reset-msg\" hx-swap=\"innerHTML\" class=\"mt-6 space-y-4\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "\" @resend-cooldown.window=\"startCooldown(($event.detail && $event.detail.seconds) || 120)\"><div class=\"backdrop-blur-md bg-white/10 border border-white/20 shadow-xl rounded-3xl p-8\"><h1 class=\"text-2xl md:text-3xl font-bold text-center text-white tracking-wide\">Nueva <span class=\"text-red-500\">contraseña</span></h1><div class=\"w-16 h-1 bg-red-500 mx-auto mt-3 rounded-full\"></div><p class=\"text-center text-gray-200 mt-4 text-sm\">Ingresa el código que enviamos a tu correo y elige una nueva contraseña.</p><form hx-post=\"/reset-password\" hx-target=\"#reset-msg\" hx-swap=\"innerHTML\" class=\"mt-6 space-y-4\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if email == "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "<div class=\"flex flex-col\"><label for=\"reset-email\" class=\"text-sm font-medium text-gray-200 mb-1\">Correo electrónico</label> <input id=\"reset-email\" type=\"email\" name=\"email\" placeholder=\"nombre@correo.com\" autocomplete=\"email\" autocapitalize=\"none\" spellcheck=\"false\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\"></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "<div class=\"flex flex-col\"><label for=\"reset-email\" class=\"text-sm font-medium text-gray-200 mb-1\">Correo electrónico</label> <input id=\"reset-email\" type=\"email\" name=\"email\" placeholder=\"nombre@correo.com\" autocomplete=\"email\" autocapitalize=\"none\" spellcheck=\"false\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\"></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "<input type=\"hidden\" name=\"email\" value=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var22 string
-			templ_7745c5c3_Var22, templ_7745c5c3_Err = templruntime.NewAttributeExpression(email).Resolve(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 403, Col: 52}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var22)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "\"><div class=\"rounded-xl bg-white/10 border border-white/20 px-4 py-3 text-sm text-gray-200 text-center break-all\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "<input type=\"hidden\" name=\"email\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var23 string
-			templ_7745c5c3_Var23, templ_7745c5c3_Err = templ.JoinStringErrs(email)
+			templ_7745c5c3_Var23, templ_7745c5c3_Err = templruntime.NewAttributeExpression(email).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 405, Col: 13}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 411, Col: 52}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var23))
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "</div>")
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var23)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "<div class=\"flex flex-col\"><label for=\"reset-code\" class=\"text-sm font-medium text-gray-200 mb-1\">Código de restablecimiento</label> <input id=\"reset-code\" type=\"text\" name=\"code\" inputmode=\"numeric\" pattern=\"[0-9]{6}\" maxlength=\"6\" placeholder=\"123456\" autocomplete=\"one-time-code\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 text-center tracking-[0.4em] text-lg font-semibold focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-400 caret-red-500 text-gray-800\"></div><div class=\"flex flex-col\"><label for=\"reset-password\" class=\"text-sm font-medium text-gray-200 mb-1\">Nueva contraseña</label> <input id=\"reset-password\" type=\"password\" name=\"password\" autocomplete=\"new-password\" minlength=\"8\" placeholder=\"Mínimo 8 caracteres\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\"></div><div class=\"flex flex-col\"><label for=\"reset-password-confirm\" class=\"text-sm font-medium text-gray-200 mb-1\">Repite la contraseña</label> <input id=\"reset-password-confirm\" type=\"password\" name=\"password_confirm\" autocomplete=\"new-password\" minlength=\"8\" placeholder=\"Repite la contraseña\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\"></div><button type=\"submit\" class=\"w-full py-3 rounded-full bg-gradient-to-r from-red-500 to-red-700 text-white font-semibold shadow-lg hover:scale-105 transform transition duration-200 cursor-pointer\">Guardar nueva contraseña</button> ")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		if email != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "<button type=\"button\" hx-post=\"/forgot-password\" hx-include=\"closest form\" hx-target=\"#reset-msg\" hx-swap=\"innerHTML\" :disabled=\"remaining > 0\" class=\"w-full py-2 rounded-full bg-white/10 border border-white/30 text-white text-sm font-medium hover:bg-white/20 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed\"><span x-text=\"remaining > 0 ? 'Reenviar en ' + format() : 'Reenviar código'\">Reenviar código</span></button><p class=\"text-xs text-gray-300 text-center\">Si no recibiste el código, revisa spam o reenvíalo en unos minutos.</p>")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "</form><div id=\"reset-msg\" aria-live=\"polite\" class=\"text-center mt-4 text-sm text-red-300\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		if message != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "<p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "\"><div class=\"rounded-xl bg-white/10 border border-white/20 px-4 py-3 text-sm text-gray-200 text-center break-all\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var24 string
-			templ_7745c5c3_Var24, templ_7745c5c3_Err = templ.JoinStringErrs(message)
+			templ_7745c5c3_Var24, templ_7745c5c3_Err = templ.JoinStringErrs(email)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 450, Col: 17}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 413, Col: 13}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var24))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "</div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "</div><div class=\"text-center mt-6 text-sm text-gray-300\"><a href=\"/login\" class=\"font-medium text-red-300 hover:text-red-200 underline\">Volver a iniciar sesión</a></div></div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "<div class=\"flex flex-col\"><label for=\"reset-code\" class=\"text-sm font-medium text-gray-200 mb-1\">Código de restablecimiento</label> <input id=\"reset-code\" type=\"text\" name=\"code\" inputmode=\"numeric\" pattern=\"[0-9]{6}\" maxlength=\"6\" placeholder=\"123456\" autocomplete=\"one-time-code\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 text-center tracking-[0.4em] text-lg font-semibold focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-400 caret-red-500 text-gray-800\"></div><div class=\"flex flex-col\"><label for=\"reset-password\" class=\"text-sm font-medium text-gray-200 mb-1\">Nueva contraseña</label> <input id=\"reset-password\" type=\"password\" name=\"password\" autocomplete=\"new-password\" minlength=\"8\" placeholder=\"Mínimo 8 caracteres\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\"></div><div class=\"flex flex-col\"><label for=\"reset-password-confirm\" class=\"text-sm font-medium text-gray-200 mb-1\">Repite la contraseña</label> <input id=\"reset-password-confirm\" type=\"password\" name=\"password_confirm\" autocomplete=\"new-password\" minlength=\"8\" placeholder=\"Repite la contraseña\" required class=\"w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800\"></div><button type=\"submit\" class=\"w-full py-3 rounded-full bg-gradient-to-r from-red-500 to-red-700 text-white font-semibold shadow-lg hover:scale-105 transform transition duration-200 cursor-pointer\">Guardar nueva contraseña</button> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if email != "" {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "<button type=\"button\" hx-post=\"/forgot-password\" hx-include=\"closest form\" hx-target=\"#reset-msg\" hx-swap=\"innerHTML\" :disabled=\"remaining > 0\" class=\"w-full py-2 rounded-full bg-white/10 border border-white/30 text-white text-sm font-medium hover:bg-white/20 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed\"><span x-text=\"remaining > 0 ? 'Reenviar en ' + format() : 'Reenviar código'\">Reenviar código</span></button><p class=\"text-xs text-gray-300 text-center\">Si no recibiste el código, revisa spam o reenvíalo en unos minutos.</p>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "</form><div id=\"reset-msg\" aria-live=\"polite\" class=\"text-center mt-4 text-sm text-red-300\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if message != "" {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "<p>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var25 string
+			templ_7745c5c3_Var25, templ_7745c5c3_Err = templ.JoinStringErrs(message)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/body/auth.templ`, Line: 458, Col: 17}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var25))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "</p>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, "</div><div class=\"text-center mt-6 text-sm text-gray-300\"><a href=\"/login\" class=\"font-medium text-red-300 hover:text-red-200 underline\">Volver a iniciar sesión</a></div></div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
