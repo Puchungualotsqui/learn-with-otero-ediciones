@@ -15,10 +15,6 @@ var options []*dto.AdminOption = []*dto.AdminOption{
 		SubUrl:      "user",
 		SubOptions: []*dto.AdminSubOptionSlot{
 			&dto.AdminSubOptionSlot{
-				Title: "Crear",
-				Url:   "create",
-			},
-			&dto.AdminSubOptionSlot{
 				Title: "Modificar",
 				Url:   "modify",
 			},
@@ -59,6 +55,17 @@ var options []*dto.AdminOption = []*dto.AdminOption{
 			&dto.AdminSubOptionSlot{
 				Title: "Renombrar",
 				Url:   "rename",
+			},
+		},
+	},
+	&dto.AdminOption{
+		Title:       "Colegios",
+		Description: "Administrar los colegios disponibles en el registro",
+		SubUrl:      "school",
+		SubOptions: []*dto.AdminSubOptionSlot{
+			&dto.AdminSubOptionSlot{
+				Title: "Administrar",
+				Url:   "manage",
 			},
 		},
 	},

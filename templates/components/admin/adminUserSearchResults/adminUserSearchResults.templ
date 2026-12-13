@@ -6,48 +6,48 @@ import (
 )
 
 templ AdminUserSearchResults(users []*models.User) {
-<div class="overflow-x-auto">
-<table class="table table-sm w-full border text-gray-800">
-  <thead>
-    <tr class="bg-gray-100 text-sm text-gray-700">
-      <th>Usuario</th>
-      <th>Nombre</th>
-      <th>Colegio</th>
-      <th>Grado</th>
-      <th>Rol</th>
-      <th>Correo electrónico</th>
-      <th>Teléfono</th>
-    </tr>
-  </thead>
+	<div class="overflow-x-auto">
+	<table class="table table-sm w-full border text-gray-800">
+		<thead>
+			<tr class="bg-gray-100 text-sm text-gray-700">
+				<th>Usuario</th>
+				<th>Nombre completo</th>
+				<th>Colegio(s)</th>
+				<th>Grado(s)</th>
+				<th>Rol</th>
+				<th>Correo electrónico</th>
+				<th>Teléfono</th>
+			</tr>
+		</thead>
 
-  <tbody>
-    if len(users) == 0 {
-      <tr>
-        <td colspan="7" class="text-center text-gray-400 italic py-3">
-          No se encontraron resultados
-        </td>
-      </tr>
-    } else {
-      for _, u := range users {
-        <tr class="hover:bg-gray-50 text-sm">
-        <td class="font-medium">
-            <a href={ "/admin/user/modify?username=" + url.QueryEscape(u.Username) }
-               class="text-red-600 hover:underline cursor-pointer">
-                { u.Username }
-            </a>
-        </td>
-        <td>{ u.FirstName } { u.LastName }</td>
-        <td>{ u.School }</td>
-        <td>{ u.Grade }</td>
-        <td>{ u.Role }</td>
-        <td class="text-blue-700 underline">
-        <a href={"mailto:" + u.Email}>{ u.Email }</a>
-        </td>
-        <td>{ u.PhoneNumber }</td>
-    </tr>
-      }
-    }
-  </tbody>
-</table>
-</div>
+		<tbody>
+			if len(users) == 0 {
+				<tr>
+					<td colspan="7" class="text-center text-gray-400 italic py-3">
+						No se encontraron resultados
+					</td>
+				</tr>
+			} else {
+				for _, u := range users {
+					<tr class="hover:bg-gray-50 text-sm">
+						<td class="font-medium">
+							<a href={ "/admin/user/modify?username=" + url.QueryEscape(u.Username) }
+								class="text-red-600 hover:underline cursor-pointer">
+								{ u.Username }
+							</a>
+						</td>
+						<td>{ u.FullName() }</td>
+						<td>{ u.SchoolNames() }</td>
+						<td>{ u.GradesLabel() }</td>
+						<td>{ u.Role }</td>
+						<td class="text-blue-700 underline">
+							<a href={"mailto:" + u.Email}>{ u.Email }</a>
+						</td>
+						<td>{ u.PhoneNumber }</td>
+					</tr>
+				}
+			}
+		</tbody>
+	</table>
+	</div>
 }

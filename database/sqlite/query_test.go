@@ -1,14 +1,14 @@
 package sqlite
 
 import (
+	"errors"
 	"path/filepath"
-	"strings"
 	"testing"
+	"time"
 )
 
 func newTestStore(t *testing.T) *Store {
 	t.Helper()
-	t.Setenv("ENC_KEY", strings.Repeat("k", 32))
 	t.Setenv("ADMIN_PASSWORD", "admin-test-password")
 
 	store, err := Init(filepath.Join(t.TempDir(), "school.sqlite"), false)
@@ -19,11 +19,30 @@ func newTestStore(t *testing.T) *Store {
 	return store
 }
 
+func testSchoolID(t *testing.T, store *Store) int {
+	t.Helper()
+	schools, err := store.ListSchools()
+	if err != nil || len(schools) == 0 {
+		t.Fatalf("list schools: %v", err)
+	}
+	return schools[0].ID
+}
+
 func TestAssignmentAndSubmissionBatches(t *testing.T) {
 	store := newTestStore(t)
 
 	for _, username := range []string{"s1", "s2"} {
-		if _, err := store.CreateUser(username, "password", username, "Student", "student", "School", "1primaria", username+"@example.com", "1"); err != nil {
+		if _, err := store.CreateUser(NewUser{
+			Username:      username,
+			PlainPassword: "password",
+			FirstName:     username,
+			FirstLastName: "Student",
+			Role:          "student",
+			PhoneNumber:   "1",
+			Email:         username + "@example.com",
+			SchoolIDs:     []int{testSchoolID(t, store)},
+			Grades:        []string{"1primaria"},
+		}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -211,7 +230,17 @@ func TestAssetKeyParsing(t *testing.T) {
 
 func TestSearchUsersLoadsClassesInBatch(t *testing.T) {
 	store := newTestStore(t)
-	if _, err := store.CreateUser("student", "password", "Test", "Student", "student", "School", "1primaria", "s@example.com", "1"); err != nil {
+	if _, err := store.CreateUser(NewUser{
+		Username:      "student",
+		PlainPassword: "password",
+		FirstName:     "Test",
+		FirstLastName: "Student",
+		Role:          "student",
+		PhoneNumber:   "1",
+		Email:         "s@example.com",
+		SchoolIDs:     []int{testSchoolID(t, store)},
+		Grades:        []string{"1primaria"},
+	}); err != nil {
 		t.Fatal(err)
 	}
 	class, err := store.CreateClass("Literature", "Test", "1primaria", "literatura")
@@ -228,5 +257,124 @@ func TestSearchUsersLoadsClassesInBatch(t *testing.T) {
 	}
 	if len(users) != 1 || len(users[0].Classes) != 1 || users[0].Classes[0] != class.Id {
 		t.Fatalf("search did not hydrate classes: %+v", users)
+	}
+}
+
+func TestRegisterPendingUserProfileRules(t *testing.T) {
+	store := newTestStore(t)
+
+	if err := store.CreateSchools([]string{"Colegio Dos"}); err != nil {
+		t.Fatal(err)
+	}
+	schools, err := store.ListSchools()
+	if err != nil || len(schools) < 2 {
+		t.Fatalf("expected two schools: %v", err)
+	}
+
+	base := NewUser{
+		PlainPassword:  "password123",
+		FirstName:      "Ana",
+		FirstLastName:  "Pérez",
+		SecondLastName: "Gómez",
+		Role:           "student",
+		PhoneNumber:    "70000000",
+		Email:          "ana@example.com",
+		SchoolIDs:      []int{schools[0].ID, schools[1].ID},
+		Grades:         []string{"1primaria", "2primaria"},
+	}
+
+	_, err = store.RegisterPendingUser(RegistrationInput{
+		NewUser:               base,
+		VerificationCodeHash:  "hash",
+		VerificationExpiresAt: time.Now().Add(time.Hour),
+	})
+	if !errors.Is(err, ErrProfileInvalid) {
+		t.Fatalf("expected student profile to be rejected, got %v", err)
+	}
+
+	base.Role = "professor"
+	user, err := store.RegisterPendingUser(RegistrationInput{
+		NewUser:               base,
+		VerificationCodeHash:  "hash",
+		VerificationExpiresAt: time.Now().Add(time.Hour),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if user.EmailVerified {
+		t.Fatal("pending professor should be unverified")
+	}
+	if len(user.Schools) != 2 || len(user.Grades) != 2 {
+		t.Fatalf("professor associations not stored: %+v", user)
+	}
+
+	base.FirstName = "Ana María"
+	base.PlainPassword = "another-password"
+	refreshed, err := store.RegisterPendingUser(RegistrationInput{
+		NewUser:               base,
+		VerificationCodeHash:  "new-hash",
+		VerificationExpiresAt: time.Now().Add(time.Hour),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if refreshed.Username != user.Username || refreshed.FirstName != "Ana María" {
+		t.Fatalf("pending registration was not refreshed: %+v", refreshed)
+	}
+
+	if _, err := store.CreateUser(NewUser{
+		Username:      "verified",
+		PlainPassword: "password123",
+		FirstName:     "Verified",
+		FirstLastName: "User",
+		Role:          "student",
+		PhoneNumber:   "70000001",
+		Email:         "taken@example.com",
+		SchoolIDs:     []int{schools[0].ID},
+		Grades:        []string{"1primaria"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = store.RegisterPendingUser(RegistrationInput{
+		NewUser: NewUser{
+			PlainPassword:  "password123",
+			FirstName:      "Otra",
+			FirstLastName:  "Persona",
+			SecondLastName: "Prueba",
+			Role:           "student",
+			PhoneNumber:    "70000002",
+			Email:          "taken@example.com",
+			SchoolIDs:      []int{schools[0].ID},
+			Grades:         []string{"1primaria"},
+		},
+		VerificationCodeHash:  "hash",
+		VerificationExpiresAt: time.Now().Add(time.Hour),
+	})
+	if !errors.Is(err, ErrEmailInUse) {
+		t.Fatalf("expected verified email to be rejected, got %v", err)
+	}
+}
+
+func TestUpdateSchoolsRefusesToDeleteAssignedSchool(t *testing.T) {
+	store := newTestStore(t)
+	schoolID := testSchoolID(t, store)
+
+	if _, err := store.CreateUser(NewUser{
+		Username:      "assigned",
+		PlainPassword: "password123",
+		FirstName:     "Assigned",
+		FirstLastName: "User",
+		Role:          "student",
+		PhoneNumber:   "70000003",
+		Email:         "assigned@example.com",
+		SchoolIDs:     []int{schoolID},
+		Grades:        []string{"1primaria"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := store.UpdateSchools(nil, nil, []int{schoolID}); err == nil {
+		t.Fatal("expected deleting an assigned school to fail")
 	}
 }

@@ -1,71 +1,458 @@
 package body
 
-templ Auth() {
+import (
+	"strconv"
+
+	"frontend/database/models"
+	"frontend/database/sqlite"
+)
+
+templ AuthBackground() {
 	<!-- Background -->
-   <div class="absolute inset-0">
-	<picture>
-	  <source srcset="/static/assets/log-background-desktop.jpg" media="(min-width: 1024px)">
-	  <source srcset="/static/assets/log-background-tablet.jpg" media="(min-width: 640px)">
-	  <img src="/static/assets/log-background-mobile.jpg" alt="Background" class="w-full h-full object-cover">
-	</picture>
-  </div>
-  <!-- Gradient overlay -->
-  <div class="absolute inset-0 bg-gradient-to-b from-black/70 via-black/40 to-black/70"></div>
+	<div class="absolute inset-0">
+		<picture>
+			<source srcset="/static/assets/log-background-desktop.jpg" media="(min-width: 1024px)"/>
+			<source srcset="/static/assets/log-background-tablet.jpg" media="(min-width: 640px)"/>
+			<img src="/static/assets/log-background-mobile.jpg" alt="Background" class="w-full h-full object-cover"/>
+		</picture>
+	</div>
+	<!-- Gradient overlay -->
+	<div class="absolute inset-0 bg-gradient-to-b from-black/70 via-black/40 to-black/70"></div>
+}
 
-  <!-- Login container -->
-  <div class="relative z-10 w-full max-w-md px-6">
-    <div class="backdrop-blur-md bg-white/10 border border-white/20 shadow-xl rounded-3xl p-8">
-      <!-- Branding -->
-      <h1 class="text-3xl font-bold text-center text-white tracking-wide">
-        Aprendiendo con <span class="text-red-500">Otero Ediciones</span>
-      </h1>
-      <div class="w-16 h-1 bg-red-500 mx-auto mt-3 rounded-full"></div>
-      <p class="text-center text-gray-200 mt-4">Bienvenido, ingresa tus credenciales</p>
+templ Auth(notice string) {
+	@AuthBackground()
 
-      <!-- Form -->
-      <form hx-post="/login" hx-target="#login-msg" hx-swap="innerHTML" class="mt-8 space-y-5">
-        <!-- Username -->
-        <div>
-          <input type="text" name="username" placeholder="Usuario"
-                 autocomplete="username" autocapitalize="none" spellcheck="false"
-                 class="w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800" required>
-        </div>
+	<div class="relative z-10 w-full max-w-md px-6">
+		<div class="backdrop-blur-md bg-white/10 border border-white/20 shadow-xl rounded-3xl p-8">
+			<!-- Branding -->
+			<h1 class="text-3xl font-bold text-center text-white tracking-wide">
+				Aprendiendo con <span class="text-red-500">Otero Ediciones</span>
+			</h1>
+			<div class="w-16 h-1 bg-red-500 mx-auto mt-3 rounded-full"></div>
+			<p class="text-center text-gray-200 mt-4">Bienvenido, ingresa con tu correo</p>
 
-        <!-- Password -->
-        <div class="relative w-full" x-data="{ show: false }">
-          <input :type="show ? 'text' : 'password'"
-                 name="password"
-                 placeholder="Contraseña"
-                 autocomplete="current-password"
-                 class="w-full px-4 py-3 pr-12 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800"
-                 required>
+			if notice != "" {
+				<div class="mt-4 rounded-xl bg-green-500/20 border border-green-300/30 px-4 py-3 text-sm text-green-100">
+					{ notice }
+				</div>
+			}
 
-          <button type="button"
-                  @click="show = !show"
-                  aria-label="Mostrar u ocultar contraseña"
-                  title="Mostrar u ocultar contraseña"
-                  class="cursor-pointer absolute inset-y-0 right-0 flex items-center pr-4 text-gray-400 hover:text-red-500 transition-colors focus:outline-none">
+			<!-- Form -->
+			<form hx-post="/login" hx-target="#login-msg" hx-swap="innerHTML" class="mt-8 space-y-5">
+				<!-- Email -->
+				<div>
+					<input type="email" name="email" placeholder="Correo electrónico"
+						autocomplete="email" autocapitalize="none" spellcheck="false"
+						class="w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800"
+						required/>
+				</div>
 
-            <svg x-show="!show" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-            </svg>
+				<!-- Password -->
+				<div class="relative w-full" x-data="{ show: false }">
+					<input :type="show ? 'text' : 'password'"
+						name="password"
+						placeholder="Contraseña"
+						autocomplete="current-password"
+						class="w-full px-4 py-3 pr-12 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800"
+						required/>
 
-            <svg x-show="show" x-cloak xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
-            </svg>
-          </button>
-        </div>
+					<button type="button"
+						@click="show = !show"
+						aria-label="Mostrar u ocultar contraseña"
+						title="Mostrar u ocultar contraseña"
+						class="cursor-pointer absolute inset-y-0 right-0 flex items-center pr-4 text-gray-400 hover:text-red-500 transition-colors focus:outline-none">
 
-        <!-- Button -->
-        <button type="submit"
-                class="w-full py-3 rounded-full bg-gradient-to-r from-red-500 to-red-700 text-white font-semibold shadow-lg hover:scale-105 transform transition duration-200 cursor-pointer">
-          Iniciar sesión
-        </button>
-      </form>
+						<svg x-show="!show" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
+							<path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"/>
+							<path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/>
+						</svg>
 
-      <!-- Message area -->
-      <div id="login-msg" aria-live="polite" class="text-center mt-4 text-sm text-red-300"></div>
-      </div>
-  </div>
+						<svg x-show="show" x-cloak xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
+							<path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88"/>
+						</svg>
+					</button>
+				</div>
+
+				<div class="flex justify-end">
+					<a href="/forgot-password" class="text-sm text-gray-300 hover:text-white underline">Olvidé mi contraseña</a>
+				</div>
+
+				<!-- Button -->
+				<button type="submit"
+					class="w-full py-3 rounded-full bg-gradient-to-r from-red-500 to-red-700 text-white font-semibold shadow-lg hover:scale-105 transform transition duration-200 cursor-pointer">
+					Iniciar sesión
+				</button>
+			</form>
+
+			<!-- Message area -->
+			<div id="login-msg" aria-live="polite" class="text-center mt-4 text-sm text-red-300"></div>
+
+			<div class="text-center mt-6 text-sm text-gray-300">
+				¿No tienes cuenta?
+				<a href="/register" class="font-medium text-red-300 hover:text-red-200 underline">Regístrate</a>
+			</div>
+		</div>
+	</div>
+}
+
+templ Register(schools []*models.School, message string) {
+	@AuthBackground()
+
+	<div class="relative z-10 w-full max-w-2xl px-4 py-8">
+		<div class="backdrop-blur-md bg-white/10 border border-white/20 shadow-xl rounded-3xl p-6 md:p-8 max-h-[90vh] overflow-y-auto">
+			<h1 class="text-2xl md:text-3xl font-bold text-center text-white tracking-wide">
+				Crea tu cuenta en <span class="text-red-500">Otero Ediciones</span>
+			</h1>
+			<div class="w-16 h-1 bg-red-500 mx-auto mt-3 rounded-full"></div>
+			<p class="text-center text-gray-200 mt-3 text-sm">
+				Regístrate con tu correo. Enviaremos un código para verificarlo.
+			</p>
+
+			<form hx-post="/register" hx-target="#register-msg" hx-swap="innerHTML"
+				x-data="{ role: 'student' }"
+				class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-4">
+
+				<!-- Role -->
+				<div class="md:col-span-2">
+					<span class="block text-sm font-medium text-gray-200 mb-2">Me registro como</span>
+					<div class="grid grid-cols-2 gap-3">
+						<label class="flex items-center gap-2 rounded-xl bg-white/10 border border-white/20 px-4 py-3 cursor-pointer text-white">
+							<input type="radio" name="role" value="student" x-model="role" class="radio radio-sm radio-error" checked/>
+							<span class="text-sm font-medium">Estudiante</span>
+						</label>
+						<label class="flex items-center gap-2 rounded-xl bg-white/10 border border-white/20 px-4 py-3 cursor-pointer text-white">
+							<input type="radio" name="role" value="professor" x-model="role" class="radio radio-sm radio-error"/>
+							<span class="text-sm font-medium">Profesor</span>
+						</label>
+					</div>
+				</div>
+
+				<!-- Email -->
+				<div class="flex flex-col md:col-span-2">
+					<label for="register-email" class="text-sm font-medium text-gray-200 mb-1">Correo electrónico</label>
+					<input id="register-email" type="email" name="email" placeholder="nombre@correo.com"
+						autocomplete="email" autocapitalize="none" spellcheck="false" required
+						class="w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800"/>
+				</div>
+
+				<!-- Names -->
+				<div class="flex flex-col">
+					<label for="register-first-name" class="text-sm font-medium text-gray-200 mb-1">Primer nombre</label>
+					<input id="register-first-name" type="text" name="first_name" placeholder="Ej: Juan" required
+						class="w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800"/>
+				</div>
+				<div class="flex flex-col">
+					<label for="register-second-name" class="text-sm font-medium text-gray-200 mb-1">Segundo nombre (opcional)</label>
+					<input id="register-second-name" type="text" name="second_name" placeholder="Ej: Carlos"
+						class="w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800"/>
+				</div>
+				<div class="flex flex-col">
+					<label for="register-first-last-name" class="text-sm font-medium text-gray-200 mb-1">Primer apellido</label>
+					<input id="register-first-last-name" type="text" name="first_last_name" placeholder="Ej: Pérez" required
+						class="w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800"/>
+				</div>
+				<div class="flex flex-col">
+					<label for="register-second-last-name" class="text-sm font-medium text-gray-200 mb-1">Segundo apellido</label>
+					<input id="register-second-last-name" type="text" name="second_last_name" placeholder="Ej: Gómez" required
+						class="w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800"/>
+				</div>
+
+				<!-- Phone -->
+				<div class="flex flex-col">
+					<label for="register-phone" class="text-sm font-medium text-gray-200 mb-1">Teléfono</label>
+					<input id="register-phone" type="tel" name="phone" inputmode="tel" placeholder="Ej: 72123456" required
+						class="w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800"/>
+				</div>
+
+				<!-- Passwords -->
+				<div class="flex flex-col">
+					<label for="register-password" class="text-sm font-medium text-gray-200 mb-1">Contraseña</label>
+					<input id="register-password" type="password" name="password" autocomplete="new-password"
+						minlength="8" placeholder="Mínimo 8 caracteres" required
+						class="w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800"/>
+				</div>
+				<div class="flex flex-col">
+					<label for="register-password-confirm" class="text-sm font-medium text-gray-200 mb-1">Repite la contraseña</label>
+					<input id="register-password-confirm" type="password" name="password_confirm" autocomplete="new-password"
+						minlength="8" placeholder="Repite la contraseña" required
+						class="w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800"/>
+				</div>
+
+				if len(schools) == 0 {
+					<div class="md:col-span-2 rounded-xl bg-yellow-500/20 border border-yellow-300/40 px-4 py-3 text-sm text-yellow-100">
+						Aún no hay colegios disponibles. Pide al administrador que registre uno antes de crear tu cuenta.
+					</div>
+				}
+
+				<!-- Student: one school and one grade -->
+				<div x-show="role === 'student'" class="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+					<div class="flex flex-col">
+						<label for="register-school" class="text-sm font-medium text-gray-200 mb-1">Colegio</label>
+						<select id="register-school" name="school_id" required
+							:disabled="role !== 'student'"
+							class="select select-bordered w-full bg-white text-gray-800 border-gray-200 focus:border-red-500 text-sm">
+							<option value="" disabled selected>Seleccionar colegio...</option>
+							for _, school := range schools {
+								<option value={ strconv.Itoa(school.ID) }>{ school.Name }</option>
+							}
+						</select>
+					</div>
+					<div class="flex flex-col">
+						<label for="register-grade" class="text-sm font-medium text-gray-200 mb-1">Grado</label>
+						<select id="register-grade" name="grade" required
+							:disabled="role !== 'student'"
+							class="select select-bordered w-full bg-white text-gray-800 border-gray-200 focus:border-red-500 text-sm">
+							<option value="" disabled selected>Seleccionar grado...</option>
+							for _, grade := range sqlite.Grades {
+								<option value={ grade }>{ models.GradeLabel(grade) }</option>
+							}
+						</select>
+					</div>
+				</div>
+
+				<!-- Professor: multiple schools and grades -->
+				<div x-show="role === 'professor'" x-cloak class="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+					<div class="flex flex-col">
+						<span class="text-sm font-medium text-gray-200 mb-1">Colegios (puedes elegir varios)</span>
+						<div class="rounded-xl bg-white/10 border border-white/20 p-3 max-h-40 overflow-y-auto space-y-2">
+							if len(schools) == 0 {
+								<span class="text-sm text-gray-300 italic">Sin colegios disponibles</span>
+							}
+							for _, school := range schools {
+								<label class="flex items-center gap-2 text-sm text-white cursor-pointer">
+									<input type="checkbox" name="school_ids" value={ strconv.Itoa(school.ID) }
+										:disabled="role !== 'professor'"
+										class="checkbox checkbox-sm checkbox-error"/>
+									<span>{ school.Name }</span>
+								</label>
+							}
+						</div>
+					</div>
+					<div class="flex flex-col">
+						<span class="text-sm font-medium text-gray-200 mb-1">Grados (puedes elegir varios)</span>
+						<div class="rounded-xl bg-white/10 border border-white/20 p-3 max-h-40 overflow-y-auto grid grid-cols-2 gap-2">
+							for _, grade := range sqlite.Grades {
+								<label class="flex items-center gap-2 text-sm text-white cursor-pointer">
+									<input type="checkbox" name="grades" value={ grade }
+										:disabled="role !== 'professor'"
+										class="checkbox checkbox-sm checkbox-error"/>
+									<span>{ models.GradeLabel(grade) }</span>
+								</label>
+							}
+						</div>
+					</div>
+				</div>
+
+				<!-- Submit -->
+				<div class="md:col-span-2 pt-2">
+					<button type="submit" disabled?={ len(schools) == 0 }
+						class="w-full py-3 rounded-full bg-gradient-to-r from-red-500 to-red-700 text-white font-semibold shadow-lg hover:scale-[1.01] transform transition duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+						Crear cuenta y enviar código
+					</button>
+				</div>
+			</form>
+
+			<!-- Message area -->
+			<div id="register-msg" aria-live="polite" class="text-center mt-4 text-sm text-red-300"></div>
+
+			<div class="text-center mt-6 text-sm text-gray-300">
+				¿Ya tienes cuenta?
+				<a href="/login" class="font-medium text-red-300 hover:text-red-200 underline">Inicia sesión</a>
+			</div>
+		</div>
+	</div>
+}
+
+templ Verify(email string, message string, resendAfter int) {
+	@AuthBackground()
+
+	<div class="relative z-10 w-full max-w-md px-6"
+		x-data={ "resendTimer(" + strconv.Itoa(resendAfter) + ")" }
+		@resend-cooldown.window="startCooldown(($event.detail && $event.detail.seconds) || 120)"
+	>
+		<div class="backdrop-blur-md bg-white/10 border border-white/20 shadow-xl rounded-3xl p-8">
+			<h1 class="text-2xl md:text-3xl font-bold text-center text-white tracking-wide">
+				Verifica tu <span class="text-red-500">correo</span>
+			</h1>
+			<div class="w-16 h-1 bg-red-500 mx-auto mt-3 rounded-full"></div>
+			<p class="text-center text-gray-200 mt-4 text-sm">
+				Enviamos un código de 6 dígitos. Ingrésalo para activar tu cuenta.
+			</p>
+
+			<form hx-post="/verify" hx-target="#verify-msg" hx-swap="innerHTML" class="mt-6 space-y-4">
+				if email == "" {
+					<div class="flex flex-col">
+						<label for="verify-email" class="text-sm font-medium text-gray-200 mb-1">Correo electrónico</label>
+						<input id="verify-email" type="email" name="email" placeholder="nombre@correo.com"
+							autocomplete="email" autocapitalize="none" spellcheck="false" required
+							class="w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800"/>
+					</div>
+				} else {
+					<input type="hidden" name="email" value={ email }/>
+					<div class="rounded-xl bg-white/10 border border-white/20 px-4 py-3 text-sm text-gray-200 text-center break-all">
+						{ email }
+					</div>
+				}
+
+				<div class="flex flex-col">
+					<label for="verify-code" class="text-sm font-medium text-gray-200 mb-1">Código de verificación</label>
+					<input id="verify-code" type="text" name="code" inputmode="numeric" pattern="[0-9]{6}"
+						maxlength="6" placeholder="123456" autocomplete="one-time-code" required
+						class="w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 text-center tracking-[0.4em] text-lg font-semibold focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-400 caret-red-500 text-gray-800"/>
+				</div>
+
+				<button type="submit"
+					class="w-full py-3 rounded-full bg-gradient-to-r from-red-500 to-red-700 text-white font-semibold shadow-lg hover:scale-105 transform transition duration-200 cursor-pointer">
+					Verificar cuenta
+				</button>
+
+				if email != "" {
+					<button type="button"
+						hx-post="/verify/resend" hx-include="closest form"
+						hx-target="#verify-msg" hx-swap="innerHTML"
+						:disabled="remaining > 0"
+						class="w-full py-2 rounded-full bg-white/10 border border-white/30 text-white text-sm font-medium hover:bg-white/20 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+						<span x-text="remaining > 0 ? 'Reenviar en ' + format() : 'Reenviar código'">Reenviar código</span>
+					</button>
+					<p class="text-xs text-gray-300 text-center">
+						Si no recibiste el código, revisa spam o reenvíalo en unos minutos.
+					</p>
+				}
+			</form>
+
+			<div id="verify-msg" aria-live="polite" class="text-center mt-4 text-sm text-red-300">
+				if message != "" {
+					<p>{ message }</p>
+				}
+			</div>
+
+			<div class="text-center mt-6 text-sm text-gray-300">
+				<a href="/login" class="font-medium text-red-300 hover:text-red-200 underline">Volver a iniciar sesión</a>
+			</div>
+		</div>
+	</div>
+}
+
+templ ForgotPassword(message string) {
+	@AuthBackground()
+
+	<div class="relative z-10 w-full max-w-md px-6">
+		<div class="backdrop-blur-md bg-white/10 border border-white/20 shadow-xl rounded-3xl p-8">
+			<h1 class="text-2xl md:text-3xl font-bold text-center text-white tracking-wide">
+				Recuperar <span class="text-red-500">contraseña</span>
+			</h1>
+			<div class="w-16 h-1 bg-red-500 mx-auto mt-3 rounded-full"></div>
+			<p class="text-center text-gray-200 mt-4 text-sm">
+				Ingresa tu correo y enviaremos un código para restablecer tu contraseña.
+			</p>
+
+			<form hx-post="/forgot-password" hx-target="#forgot-msg" hx-swap="innerHTML" class="mt-6 space-y-4">
+				<div class="flex flex-col">
+					<label for="forgot-email" class="text-sm font-medium text-gray-200 mb-1">Correo electrónico</label>
+					<input id="forgot-email" type="email" name="email" placeholder="nombre@correo.com"
+						autocomplete="email" autocapitalize="none" spellcheck="false" required
+						class="w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800"/>
+				</div>
+
+				<button type="submit"
+					class="w-full py-3 rounded-full bg-gradient-to-r from-red-500 to-red-700 text-white font-semibold shadow-lg hover:scale-105 transform transition duration-200 cursor-pointer">
+					Enviar código
+				</button>
+			</form>
+
+			<div id="forgot-msg" aria-live="polite" class="text-center mt-4 text-sm text-red-300">
+				if message != "" {
+					<p>{ message }</p>
+				}
+			</div>
+
+			<div class="text-center mt-6 text-sm text-gray-300">
+				<a href="/login" class="font-medium text-red-300 hover:text-red-200 underline">Volver a iniciar sesión</a>
+			</div>
+		</div>
+	</div>
+}
+
+templ ResetPassword(email string, message string, resendAfter int) {
+	@AuthBackground()
+
+	<div class="relative z-10 w-full max-w-md px-6"
+		x-data={ "resendTimer(" + strconv.Itoa(resendAfter) + ")" }
+		@resend-cooldown.window="startCooldown(($event.detail && $event.detail.seconds) || 120)"
+	>
+		<div class="backdrop-blur-md bg-white/10 border border-white/20 shadow-xl rounded-3xl p-8">
+			<h1 class="text-2xl md:text-3xl font-bold text-center text-white tracking-wide">
+				Nueva <span class="text-red-500">contraseña</span>
+			</h1>
+			<div class="w-16 h-1 bg-red-500 mx-auto mt-3 rounded-full"></div>
+			<p class="text-center text-gray-200 mt-4 text-sm">
+				Ingresa el código que enviamos a tu correo y elige una nueva contraseña.
+			</p>
+
+			<form hx-post="/reset-password" hx-target="#reset-msg" hx-swap="innerHTML" class="mt-6 space-y-4">
+				if email == "" {
+					<div class="flex flex-col">
+						<label for="reset-email" class="text-sm font-medium text-gray-200 mb-1">Correo electrónico</label>
+						<input id="reset-email" type="email" name="email" placeholder="nombre@correo.com"
+							autocomplete="email" autocapitalize="none" spellcheck="false" required
+							class="w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800"/>
+					</div>
+				} else {
+					<input type="hidden" name="email" value={ email }/>
+					<div class="rounded-xl bg-white/10 border border-white/20 px-4 py-3 text-sm text-gray-200 text-center break-all">
+						{ email }
+					</div>
+				}
+
+				<div class="flex flex-col">
+					<label for="reset-code" class="text-sm font-medium text-gray-200 mb-1">Código de restablecimiento</label>
+					<input id="reset-code" type="text" name="code" inputmode="numeric" pattern="[0-9]{6}"
+						maxlength="6" placeholder="123456" autocomplete="one-time-code" required
+						class="w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 text-center tracking-[0.4em] text-lg font-semibold focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-400 caret-red-500 text-gray-800"/>
+				</div>
+
+				<div class="flex flex-col">
+					<label for="reset-password" class="text-sm font-medium text-gray-200 mb-1">Nueva contraseña</label>
+					<input id="reset-password" type="password" name="password" autocomplete="new-password"
+						minlength="8" placeholder="Mínimo 8 caracteres" required
+						class="w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800"/>
+				</div>
+				<div class="flex flex-col">
+					<label for="reset-password-confirm" class="text-sm font-medium text-gray-200 mb-1">Repite la contraseña</label>
+					<input id="reset-password-confirm" type="password" name="password_confirm" autocomplete="new-password"
+						minlength="8" placeholder="Repite la contraseña" required
+						class="w-full px-4 py-3 rounded-xl bg-white/80 border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none placeholder-gray-500 caret-red-500 text-gray-800"/>
+				</div>
+
+				<button type="submit"
+					class="w-full py-3 rounded-full bg-gradient-to-r from-red-500 to-red-700 text-white font-semibold shadow-lg hover:scale-105 transform transition duration-200 cursor-pointer">
+					Guardar nueva contraseña
+				</button>
+
+				if email != "" {
+					<button type="button"
+						hx-post="/forgot-password" hx-include="closest form"
+						hx-target="#reset-msg" hx-swap="innerHTML"
+						:disabled="remaining > 0"
+						class="w-full py-2 rounded-full bg-white/10 border border-white/30 text-white text-sm font-medium hover:bg-white/20 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+						<span x-text="remaining > 0 ? 'Reenviar en ' + format() : 'Reenviar código'">Reenviar código</span>
+					</button>
+					<p class="text-xs text-gray-300 text-center">
+						Si no recibiste el código, revisa spam o reenvíalo en unos minutos.
+					</p>
+				}
+			</form>
+
+			<div id="reset-msg" aria-live="polite" class="text-center mt-4 text-sm text-red-300">
+				if message != "" {
+					<p>{ message }</p>
+				}
+			</div>
+
+			<div class="text-center mt-6 text-sm text-gray-300">
+				<a href="/login" class="font-medium text-red-300 hover:text-red-200 underline">Volver a iniciar sesión</a>
+			</div>
+		</div>
+	</div>
 }

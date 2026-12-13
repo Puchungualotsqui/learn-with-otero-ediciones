@@ -81,7 +81,7 @@ func AdminUserModify(autoSearchUsername string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\" placeholder=\"Ej. juanperez\" class=\"input input-bordered bg-white border-gray-300 text-sm text-black focus:border-red-600 focus:ring-0\" required></div><div class=\"flex items-end\"><button type=\"submit\" class=\"btn bg-red-600 hover:bg-red-700 text-white text-sm px-8 shadow-sm border-none\">Buscar</button></div></form><div id=\"user-edit-form\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\" placeholder=\"Ej. correo@ejemplo.com\" class=\"input input-bordered bg-white border-gray-300 text-sm text-black focus:border-red-600 focus:ring-0\" required></div><div class=\"flex items-end\"><button type=\"submit\" class=\"btn bg-red-600 hover:bg-red-700 text-white text-sm px-8 shadow-sm border-none\">Buscar</button></div></form><div id=\"user-edit-form\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

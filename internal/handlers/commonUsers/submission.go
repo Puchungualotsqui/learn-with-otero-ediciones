@@ -20,9 +20,7 @@ import (
 	"frontend/templates/components/swap"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
-	"unicode"
 
 	"github.com/a-h/templ"
 )
@@ -222,7 +220,7 @@ func HandleSubmissionGrade(store *sqlite.Store, w http.ResponseWriter, r *http.R
 		return
 	}
 
-	fullName := strings.TrimRightFunc(user.FirstName, unicode.IsSpace) + " " + user.LastName
+	fullName := user.FullName()
 
 	telemetry.Event(r.Context(), "submission.graded",
 		"class_id", classId, "assignment_id", assignmentId,

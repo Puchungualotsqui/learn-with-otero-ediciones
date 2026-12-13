@@ -5,10 +5,9 @@ import (
 	"fmt"
 	"frontend/database/models"
 	"frontend/helper"
-	"net/url"
 )
 
-templ AdminUserModifyForm(user *models.User, classes []*models.Class) {
+templ AdminUserModifyForm(user *models.User, classes []*models.Class, schools []*models.School, grades []string) {
 	{{ classesJSONBytes, _ := json.Marshal(classes) }}
 	{{ classesJSON := string(classesJSONBytes) }}
 	<div
@@ -37,7 +36,7 @@ templ AdminUserModifyForm(user *models.User, classes []*models.Class) {
 			<input type="hidden" name="username" value={ user.Username }/>
 			<!-- Nombre -->
 			<div class="flex flex-col">
-				<label class="text-sm font-medium text-gray-700 mb-1">Nombre</label>
+				<label class="text-sm font-medium text-gray-700 mb-1">Primer nombre</label>
 				<input
 					type="text"
 					name="first_name"
@@ -46,14 +45,34 @@ templ AdminUserModifyForm(user *models.User, classes []*models.Class) {
 					class="input input-bordered bg-white border-gray-300 text-black text-sm focus:border-red-600 focus:ring-0"
 				/>
 			</div>
-			<!-- Apellido -->
+			<!-- Segundo nombre -->
 			<div class="flex flex-col">
-				<label class="text-sm font-medium text-gray-700 mb-1">Apellido</label>
+				<label class="text-sm font-medium text-gray-700 mb-1">Segundo nombre (opcional)</label>
 				<input
 					type="text"
-					name="last_name"
-					value={ user.LastName }
+					name="second_name"
+					value={ user.SecondName }
+					class="input input-bordered bg-white border-gray-300 text-black text-sm focus:border-red-600 focus:ring-0"
+				/>
+			</div>
+			<!-- Primer apellido -->
+			<div class="flex flex-col">
+				<label class="text-sm font-medium text-gray-700 mb-1">Primer apellido</label>
+				<input
+					type="text"
+					name="first_last_name"
+					value={ user.FirstLastName }
 					required
+					class="input input-bordered bg-white border-gray-300 text-black text-sm focus:border-red-600 focus:ring-0"
+				/>
+			</div>
+			<!-- Segundo apellido -->
+			<div class="flex flex-col">
+				<label class="text-sm font-medium text-gray-700 mb-1">Segundo apellido</label>
+				<input
+					type="text"
+					name="second_last_name"
+					value={ user.SecondLastName }
 					class="input input-bordered bg-white border-gray-300 text-black text-sm focus:border-red-600 focus:ring-0"
 				/>
 			</div>
@@ -73,50 +92,12 @@ templ AdminUserModifyForm(user *models.User, classes []*models.Class) {
 				<label class="text-sm font-medium text-gray-700 mb-1">Teléfono</label>
 				<input
 					type="tel"
-					inputmode="numeric"
+					inputmode="tel"
 					name="phone"
 					value={ user.PhoneNumber }
 					required
 					class="input input-bordered bg-white border-gray-300 text-black text-sm focus:border-red-600 focus:ring-0 placeholder-gray-400"
 				/>
-			</div>
-			<!-- Colegio -->
-			<div class="flex flex-col">
-				<label class="text-sm font-medium text-gray-700 mb-1">Colegio</label>
-				<input
-				type="text"
-				name="school"
-				value={ user.School }
-				required
-				class="input input-bordered bg-white border-gray-300 text-black text-sm focus:border-red-600 focus:ring-0"
-				/>
-			</div>
-			<!-- Grado -->
-			<div class="flex flex-col">
-				<label class="text-sm font-medium text-gray-700 mb-1">Grado</label>
-				<select
-					name="grade"
-					required
-					class="select select-bordered bg-white border-gray-300 text-black text-sm focus:border-red-600 focus:ring-0"
-				>
-					<option disabled selected>Seleccionar grado...</option>
-					<optgroup label="Primaria">
-						<option value="1primaria" selected?={ user.Grade == "1primaria" }>1° de Primaria</option>
-						<option value="2primaria" selected?={ user.Grade == "2primaria" }>2° de Primaria</option>
-						<option value="3primaria" selected?={ user.Grade == "3primaria" }>3° de Primaria</option>
-						<option value="4primaria" selected?={ user.Grade == "4primaria" }>4° de Primaria</option>
-						<option value="5primaria" selected?={ user.Grade == "5primaria" }>5° de Primaria</option>
-						<option value="6primaria" selected?={ user.Grade == "6primaria" }>6° de Primaria</option>
-					</optgroup>
-					<optgroup label="Secundaria">
-						<option value="1secundaria" selected?={ user.Grade == "1secundaria" }>1° de Secundaria</option>
-						<option value="2secundaria" selected?={ user.Grade == "2secundaria" }>2° de Secundaria</option>
-						<option value="3secundaria" selected?={ user.Grade == "3secundaria" }>3° de Secundaria</option>
-						<option value="4secundaria" selected?={ user.Grade == "4secundaria" }>4° de Secundaria</option>
-						<option value="5secundaria" selected?={ user.Grade == "5secundaria" }>5° de Secundaria</option>
-						<option value="6secundaria" selected?={ user.Grade == "6secundaria" }>6° de Secundaria</option>
-					</optgroup>
-				</select>
 			</div>
 			<!-- Rol -->
 			<div class="flex flex-col">
@@ -130,6 +111,51 @@ templ AdminUserModifyForm(user *models.User, classes []*models.Class) {
 					<option value="professor" selected?={ user.Role == "professor" }>Profesor</option>
 					<option value="admin" selected?={ user.Role == "admin" }>Administrador</option>
 				</select>
+			</div>
+			<!-- Colegios -->
+			<div class="md:col-span-2 flex flex-col space-y-2 mt-2">
+				<label class="text-sm font-medium text-gray-700">Colegios</label>
+				<p class="text-xs text-gray-500">
+					Un estudiante debe tener exactamente un colegio. Un profesor puede tener varios.
+				</p>
+				<div class="border border-gray-300 rounded-lg bg-white p-3 max-h-52 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2">
+					if len(schools) == 0 {
+						<p class="text-gray-400 italic text-center py-2">No hay colegios registrados</p>
+					}
+					for _, school := range schools {
+						<label class="flex items-center gap-2 text-sm text-gray-800 cursor-pointer">
+							<input
+								type="checkbox"
+								name="school_ids"
+								value={ fmt.Sprintf("%d", school.ID) }
+								checked?={ user.HasSchool(school.ID) }
+								class="checkbox checkbox-sm checkbox-error"
+							/>
+							<span>{ school.Name }</span>
+						</label>
+					}
+				</div>
+			</div>
+			<!-- Grados -->
+			<div class="md:col-span-2 flex flex-col space-y-2 mt-2">
+				<label class="text-sm font-medium text-gray-700">Grados</label>
+				<p class="text-xs text-gray-500">
+					Un estudiante debe tener exactamente un grado. Un profesor puede tener varios.
+				</p>
+				<div class="border border-gray-300 rounded-lg bg-white p-3 max-h-52 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-2">
+					for _, grade := range grades {
+						<label class="flex items-center gap-2 text-sm text-gray-800 cursor-pointer">
+							<input
+								type="checkbox"
+								name="grades"
+								value={ grade }
+								checked?={ user.HasGrade(grade) }
+								class="checkbox checkbox-sm checkbox-error"
+							/>
+							<span>{ models.GradeLabel(grade) }</span>
+						</label>
+					}
+				</div>
 			</div>
 			<!-- Clases -->
 			<div class="md:col-span-2 flex flex-col space-y-2 mt-2">
@@ -172,46 +198,10 @@ templ AdminUserModifyForm(user *models.User, classes []*models.Class) {
 					</button>
 				</div>
 			</div>
-			<!-- Contraseña -->
-			<div class="md:col-span-2 flex flex-col mt-4" x-data="{ visible: false }">
-				<label class="text-sm font-medium text-gray-700 mb-1">Contraseña</label>
-				<div class="flex flex-wrap items-center gap-2">
-					<input
-						type="password"
-						id="password-field"
-						name="password"
-						value="********"
-						readonly
-						:type="visible ? 'text' : 'password'"
-						class="input input-bordered bg-white border-gray-300 text-black text-sm w-44 cursor-not-allowed select-none"
-					/>
-					<button
-						type="button"
-						class="btn btn-xs border border-gray-300 text-gray-700 hover:bg-gray-100"
-						@click="visible = !visible"
-						x-text="visible ? 'Ocultar' : 'Mostrar'"
-					></button>
-					<button
-						type="button"
-						class="btn btn-xs bg-red-600 hover:bg-red-700 text-white"
-						hx-get={ "/admin/user/modify/reveal-password?username=" + url.QueryEscape(user.Username) }
-						hx-prompt="Ingrese la clave de desencriptación:"
-						hx-target="#password-field"
-						hx-swap="outerHTML"
-						hx-indicator="#decrypt-spinner"
-					>
-						Desencriptar
-					</button>
-					<button
-						type="button"
-						class="btn btn-xs bg-blue-600 hover:bg-blue-700 text-white"
-						hx-post={ "/admin/user/modify/send-remember-email?username=" + url.QueryEscape(user.Username) }
-						hx-target="#create-user-feedback"
-						hx-swap="innerHTML"
-					>
-						Enviar Recordatorio
-					</button>
-				</div>
+			<!-- Nota de contraseña -->
+			<div class="md:col-span-2 rounded-lg bg-gray-50 border border-gray-200 p-3 text-sm text-gray-600">
+				La contraseña no se muestra ni se edita aquí. El usuario puede restablecerla con
+				<a href="/forgot-password" class="text-red-600 hover:underline">Olvidé mi contraseña</a>.
 			</div>
 			<!-- Actions -->
 			<div class="md:col-span-2 flex justify-between items-center mt-6 gap-3 flex-wrap">

@@ -87,17 +87,16 @@ func Init(path string, seedDemo bool) (*Store, error) {
 			return nil, fmt.Errorf("missing ADMIN_PASSWORD env var")
 		}
 
-		if _, err := store.CreateUser(
-			"admin",
-			adminPassword,
-			"",
-			"",
-			"admin",
-			"",
-			"",
-			"otero_ediciones@gmail.com",
-			"70832284",
-		); err != nil {
+		if _, err := store.CreateUser(NewUser{
+			Username:       "admin",
+			PlainPassword:  adminPassword,
+			FirstName:      "Administrador",
+			FirstLastName:  "Otero",
+			SecondLastName: "Ediciones",
+			Role:           "admin",
+			PhoneNumber:    "70832284",
+			Email:          "otero_ediciones@gmail.com",
+		}); err != nil {
 			_ = store.Close()
 			return nil, fmt.Errorf("create admin user: %w", err)
 		}
@@ -107,35 +106,47 @@ func Init(path string, seedDemo bool) (*Store, error) {
 			return nil, fmt.Errorf("create initial subjects: %w", err)
 		}
 
+		if err := store.CreateInitialSchools(); err != nil {
+			_ = store.Close()
+			return nil, fmt.Errorf("create initial schools: %w", err)
+		}
+
 		if seedDemo {
 			slog.Info("database.seeding_demo")
 
-			if _, err := store.CreateUser(
-				"prof1",
-				"password",
-				"Alice",
-				"Smith",
-				"professor",
-				"Otero Ediciones",
-				"1primaria",
-				"example@email.com",
-				"0000000",
-			); err != nil {
+			schools, err := store.ListSchools()
+			if err != nil || len(schools) == 0 {
+				_ = store.Close()
+				return nil, fmt.Errorf("load seed school: %w", err)
+			}
+			schoolID := schools[0].ID
+
+			if _, err := store.CreateUser(NewUser{
+				Username:      "prof1",
+				PlainPassword: "password",
+				FirstName:     "Alice",
+				FirstLastName: "Smith",
+				Role:          "professor",
+				PhoneNumber:   "0000000",
+				Email:         "prof1@example.com",
+				SchoolIDs:     []int{schoolID},
+				Grades:        []string{"1primaria"},
+			}); err != nil {
 				_ = store.Close()
 				return nil, fmt.Errorf("create professor user: %w", err)
 			}
 
-			if _, err := store.CreateUser(
-				"student1",
-				"password",
-				"Bob",
-				"Perez",
-				"student",
-				"Otero Ediciones",
-				"1primaria",
-				"example1@email.com",
-				"00000",
-			); err != nil {
+			if _, err := store.CreateUser(NewUser{
+				Username:      "student1",
+				PlainPassword: "password",
+				FirstName:     "Bob",
+				FirstLastName: "Perez",
+				Role:          "student",
+				PhoneNumber:   "00000",
+				Email:         "student1@example.com",
+				SchoolIDs:     []int{schoolID},
+				Grades:        []string{"1primaria"},
+			}); err != nil {
 				_ = store.Close()
 				return nil, fmt.Errorf("create student user: %w", err)
 			}
@@ -191,18 +202,43 @@ func (s *Store) Migrate() error {
 		`CREATE TABLE IF NOT EXISTS users (
 			username TEXT PRIMARY KEY,
 			password_hashed TEXT NOT NULL,
-			password_not_hashed TEXT NOT NULL,
+			password_not_hashed TEXT NOT NULL DEFAULT '',
 			first_name TEXT NOT NULL DEFAULT '',
-			last_name TEXT NOT NULL DEFAULT '',
-			school TEXT NOT NULL DEFAULT '',
-			grade TEXT NOT NULL DEFAULT '',
+			second_name TEXT NOT NULL DEFAULT '',
+			first_last_name TEXT NOT NULL DEFAULT '',
+			second_last_name TEXT NOT NULL DEFAULT '',
 			role TEXT NOT NULL,
 			phone_number TEXT NOT NULL DEFAULT '',
-			email TEXT NOT NULL DEFAULT ''
+			email TEXT NOT NULL DEFAULT '',
+			email_verified INTEGER NOT NULL DEFAULT 1,
+			verification_code_hash TEXT NOT NULL DEFAULT '',
+			verification_expires_at TEXT NOT NULL DEFAULT '',
+			reset_code_hash TEXT NOT NULL DEFAULT '',
+			reset_expires_at TEXT NOT NULL DEFAULT ''
 		);`,
 
 		`CREATE TABLE IF NOT EXISTS subjects (
 			name TEXT PRIMARY KEY
+		);`,
+
+		`CREATE TABLE IF NOT EXISTS schools (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL UNIQUE COLLATE NOCASE
+		);`,
+
+		`CREATE TABLE IF NOT EXISTS user_schools (
+			username TEXT NOT NULL,
+			school_id INTEGER NOT NULL,
+			PRIMARY KEY (username, school_id),
+			FOREIGN KEY (username) REFERENCES users(username) ON DELETE CASCADE,
+			FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE
+		);`,
+
+		`CREATE TABLE IF NOT EXISTS user_grades (
+			username TEXT NOT NULL,
+			grade TEXT NOT NULL,
+			PRIMARY KEY (username, grade),
+			FOREIGN KEY (username) REFERENCES users(username) ON DELETE CASCADE
 		);`,
 
 		`CREATE TABLE IF NOT EXISTS classes (
@@ -304,6 +340,12 @@ func (s *Store) Migrate() error {
 
 		`CREATE INDEX IF NOT EXISTS idx_sessions_created_at
 			ON sessions(created_at);`,
+
+		`CREATE INDEX IF NOT EXISTS idx_user_schools_school_id
+			ON user_schools(school_id);`,
+
+		`CREATE INDEX IF NOT EXISTS idx_user_grades_grade
+			ON user_grades(grade);`,
 	}
 
 	for _, stmt := range stmts {
@@ -320,15 +362,31 @@ func (s *Store) Migrate() error {
 		return fmt.Errorf("create visible assets index: %w", err)
 	}
 
+	if err := s.ensureUserColumns(); err != nil {
+		return err
+	}
+
+	// Passwords are no longer recoverable. Remove the legacy encrypted copies
+	// from upgraded databases; the application never reads this column again.
+	if _, err := s.DB.Exec(`UPDATE users SET password_not_hashed = '' WHERE password_not_hashed <> ''`); err != nil {
+		return fmt.Errorf("clear legacy password copies: %w", err)
+	}
+
+	if err := s.migrateLegacyUserData(); err != nil {
+		return err
+	}
+
+	if err := s.ensureUserEmailIndex(); err != nil {
+		return err
+	}
+
 	return nil
 }
 
-// ensureAssetHiddenColumn upgrades databases created before soft-delete
-// support. SQLite has no ADD COLUMN IF NOT EXISTS, so inspect the schema first.
-func (s *Store) ensureAssetHiddenColumn() error {
-	rows, err := s.DB.Query(`PRAGMA table_info(assets)`)
+func (s *Store) hasColumn(table, column string) (bool, error) {
+	rows, err := s.DB.Query(`PRAGMA table_info(` + table + `)`)
 	if err != nil {
-		return fmt.Errorf("inspect assets schema: %w", err)
+		return false, fmt.Errorf("inspect %s schema: %w", table, err)
 	}
 	defer rows.Close()
 
@@ -337,18 +395,151 @@ func (s *Store) ensureAssetHiddenColumn() error {
 		var name, columnType string
 		var defaultValue sql.NullString
 		if err := rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &primaryKey); err != nil {
-			return fmt.Errorf("scan assets schema: %w", err)
+			return false, fmt.Errorf("scan %s schema: %w", table, err)
 		}
-		if name == "hidden" {
-			return nil
+		if name == column {
+			return true, nil
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return fmt.Errorf("iterate assets schema: %w", err)
+		return false, fmt.Errorf("iterate %s schema: %w", table, err)
+	}
+	return false, nil
+}
+
+func (s *Store) ensureColumn(table, column, definition string) error {
+	exists, err := s.hasColumn(table, column)
+	if err != nil {
+		return err
+	}
+	if exists {
+		return nil
+	}
+	if _, err := s.DB.Exec(`ALTER TABLE ` + table + ` ADD COLUMN ` + column + ` ` + definition); err != nil {
+		return fmt.Errorf("add %s.%s: %w", table, column, err)
+	}
+	return nil
+}
+
+// ensureAssetHiddenColumn upgrades databases created before soft-delete
+// support. SQLite has no ADD COLUMN IF NOT EXISTS, so inspect the schema first.
+func (s *Store) ensureAssetHiddenColumn() error {
+	return s.ensureColumn("assets", "hidden", "INTEGER NOT NULL DEFAULT 0")
+}
+
+func (s *Store) ensureUserColumns() error {
+	columns := []struct {
+		name       string
+		definition string
+	}{
+		{"password_not_hashed", "TEXT NOT NULL DEFAULT ''"},
+		{"second_name", "TEXT NOT NULL DEFAULT ''"},
+		{"first_last_name", "TEXT NOT NULL DEFAULT ''"},
+		{"second_last_name", "TEXT NOT NULL DEFAULT ''"},
+		{"email_verified", "INTEGER NOT NULL DEFAULT 1"},
+		{"verification_code_hash", "TEXT NOT NULL DEFAULT ''"},
+		{"verification_expires_at", "TEXT NOT NULL DEFAULT ''"},
+		{"reset_code_hash", "TEXT NOT NULL DEFAULT ''"},
+		{"reset_expires_at", "TEXT NOT NULL DEFAULT ''"},
+	}
+	for _, column := range columns {
+		if err := s.ensureColumn("users", column.name, column.definition); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// migrateLegacyUserData copies the old single school/grade columns and the old
+// last_name column into the new normalized tables. Existing accounts are
+// treated as verified so they can still sign in.
+func (s *Store) migrateLegacyUserData() error {
+	hasLastName, err := s.hasColumn("users", "last_name")
+	if err != nil {
+		return err
+	}
+	if hasLastName {
+		if _, err := s.DB.Exec(`
+			UPDATE users
+			SET first_last_name = last_name
+			WHERE first_last_name = '' AND last_name <> ''
+		`); err != nil {
+			return fmt.Errorf("migrate last_name: %w", err)
+		}
 	}
 
-	if _, err := s.DB.Exec(`ALTER TABLE assets ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0`); err != nil {
-		return fmt.Errorf("add assets.hidden: %w", err)
+	hasSchool, err := s.hasColumn("users", "school")
+	if err != nil {
+		return err
+	}
+	hasGrade, err := s.hasColumn("users", "grade")
+	if err != nil {
+		return err
+	}
+
+	if hasSchool {
+		if _, err := s.DB.Exec(`
+			INSERT OR IGNORE INTO schools (name)
+			SELECT DISTINCT TRIM(school)
+			FROM users
+			WHERE TRIM(school) <> ''
+		`); err != nil {
+			return fmt.Errorf("migrate schools: %w", err)
+		}
+		if _, err := s.DB.Exec(`
+			INSERT OR IGNORE INTO user_schools (username, school_id)
+			SELECT u.username, s.id
+			FROM users u
+			JOIN schools s ON LOWER(s.name) = LOWER(TRIM(u.school))
+			WHERE TRIM(u.school) <> ''
+		`); err != nil {
+			return fmt.Errorf("migrate user schools: %w", err)
+		}
+	}
+	if hasGrade {
+		if _, err := s.DB.Exec(`
+			INSERT OR IGNORE INTO user_grades (username, grade)
+			SELECT username, TRIM(grade)
+			FROM users
+			WHERE TRIM(grade) <> ''
+		`); err != nil {
+			return fmt.Errorf("migrate user grades: %w", err)
+		}
+	}
+	return nil
+}
+
+// ensureUserEmailIndex creates a case-insensitive unique index when the data
+// allows it. Legacy databases with duplicate emails keep a lookup index and the
+// application still rejects duplicate sign-ups. New databases get uniqueness.
+func (s *Store) ensureUserEmailIndex() error {
+	var duplicates int
+	if err := s.DB.QueryRow(`
+		SELECT COUNT(*) FROM (
+			SELECT LOWER(email)
+			FROM users
+			WHERE TRIM(email) <> ''
+			GROUP BY LOWER(email)
+			HAVING COUNT(*) > 1
+		)
+	`).Scan(&duplicates); err != nil {
+		return fmt.Errorf("check duplicate emails: %w", err)
+	}
+
+	if duplicates > 0 {
+		slog.Warn("database.duplicate_emails", "count", duplicates)
+		if _, err := s.DB.Exec(`CREATE INDEX IF NOT EXISTS idx_users_email_lookup ON users(email COLLATE NOCASE)`); err != nil {
+			return fmt.Errorf("create email lookup index: %w", err)
+		}
+		return nil
+	}
+
+	if _, err := s.DB.Exec(`
+		CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique
+		ON users(email COLLATE NOCASE)
+		WHERE TRIM(email) <> ''
+	`); err != nil {
+		return fmt.Errorf("create unique email index: %w", err)
 	}
 	return nil
 }

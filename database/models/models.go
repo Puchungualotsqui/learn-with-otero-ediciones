@@ -1,26 +1,133 @@
 package models
 
+import "strings"
+
+// User is the storage model for an account. Usernames are internal identifiers;
+// people sign in with their email address.
 type User struct {
-	Username          string `json:"username"`
-	PasswordHashed    string `json:"-"`
-	PasswordNotHashed string `json:"-"` // recoverable password, never serialize this model
-	FirstName         string `json:"first_name"`
-	LastName          string `json:"last_name"`
-	School            string `json:"school"`
-	Grade             string `json:"grade"`
-	Role              string `json:"role"`
-	PhoneNumber       string `json:"phone_number"`
-	Email             string `json:"email"`
-	Classes           []int  `json:"classes"` // Hydrated
+	Username              string    `json:"username"`
+	PasswordHashed        string    `json:"-"`
+	FirstName             string    `json:"first_name"`
+	SecondName            string    `json:"second_name"`
+	FirstLastName         string    `json:"first_last_name"`
+	SecondLastName        string    `json:"second_last_name"`
+	Role                  string    `json:"role"`
+	PhoneNumber           string    `json:"phone_number"`
+	Email                 string    `json:"email"`
+	EmailVerified         bool      `json:"email_verified"`
+	VerificationCodeHash  string    `json:"-"`
+	VerificationExpiresAt string    `json:"-"`
+	ResetCodeHash         string    `json:"-"`
+	ResetExpiresAt        string    `json:"-"`
+	Schools               []*School `json:"schools"` // Hydrated
+	Grades                []string  `json:"grades"`  // Hydrated
+	Classes               []int     `json:"classes"` // Hydrated
+}
+
+// FullName joins the name parts, skipping empty optional parts.
+func (u *User) FullName() string {
+	return JoinFullName(u.FirstName, u.SecondName, u.FirstLastName, u.SecondLastName)
+}
+
+func (u *User) HasSchool(id int) bool {
+	for _, school := range u.Schools {
+		if school != nil && school.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+func (u *User) HasGrade(grade string) bool {
+	for _, g := range u.Grades {
+		if g == grade {
+			return true
+		}
+	}
+	return false
+}
+
+// SchoolNames returns the comma-separated names of the user's schools.
+func (u *User) SchoolNames() string {
+	names := make([]string, 0, len(u.Schools))
+	for _, school := range u.Schools {
+		if school != nil {
+			names = append(names, school.Name)
+		}
+	}
+	return strings.Join(names, ", ")
+}
+
+// GradesLabel returns the human-readable list of grades.
+func (u *User) GradesLabel() string {
+	labels := make([]string, 0, len(u.Grades))
+	for _, grade := range u.Grades {
+		labels = append(labels, GradeLabel(grade))
+	}
+	return strings.Join(labels, ", ")
 }
 
 // ClassUser is the safe, presentation-only view of a user inside a class.
 // Password material must never be serialized into admin pages.
 type ClassUser struct {
-	Username  string `json:"username"`
-	FirstName string `json:"first_name"`
-	LastName  string `json:"last_name"`
-	Role      string `json:"role"`
+	Username       string `json:"username"`
+	FirstName      string `json:"first_name"`
+	SecondName     string `json:"second_name"`
+	FirstLastName  string `json:"first_last_name"`
+	SecondLastName string `json:"second_last_name"`
+	Role           string `json:"role"`
+}
+
+func (u *ClassUser) FullName() string {
+	return JoinFullName(u.FirstName, u.SecondName, u.FirstLastName, u.SecondLastName)
+}
+
+// JoinFullName concatenates non-empty name parts with single spaces.
+func JoinFullName(firstName, secondName, firstLastName, secondLastName string) string {
+	parts := make([]string, 0, 4)
+	for _, part := range []string{firstName, secondName, firstLastName, secondLastName} {
+		if part = strings.TrimSpace(part); part != "" {
+			parts = append(parts, part)
+		}
+	}
+	return strings.Join(parts, " ")
+}
+
+// GradeLabel translates the stored grade key into its display label.
+func GradeLabel(grade string) string {
+	switch grade {
+	case "1primaria":
+		return "1° de Primaria"
+	case "2primaria":
+		return "2° de Primaria"
+	case "3primaria":
+		return "3° de Primaria"
+	case "4primaria":
+		return "4° de Primaria"
+	case "5primaria":
+		return "5° de Primaria"
+	case "6primaria":
+		return "6° de Primaria"
+	case "1secundaria":
+		return "1° de Secundaria"
+	case "2secundaria":
+		return "2° de Secundaria"
+	case "3secundaria":
+		return "3° de Secundaria"
+	case "4secundaria":
+		return "4° de Secundaria"
+	case "5secundaria":
+		return "5° de Secundaria"
+	case "6secundaria":
+		return "6° de Secundaria"
+	default:
+		return grade
+	}
+}
+
+type School struct {
+	ID   int    `json:"id"`
+	Name string `json:"name"`
 }
 
 type Subject struct {

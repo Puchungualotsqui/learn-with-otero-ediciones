@@ -4,6 +4,7 @@
 package main
 
 import (
+	"fmt"
 	"frontend/database/sqlite"
 	"frontend/internal/router"
 	"frontend/internal/telemetry"
@@ -13,8 +14,50 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
+
+// fakeMailer records the codes the application would have emailed. The browser
+// suite reads them through the test-only /test/code endpoint.
+type fakeMailer struct {
+	mu           sync.Mutex
+	verification map[string]string
+	reset        map[string]string
+}
+
+func newFakeMailer() *fakeMailer {
+	return &fakeMailer{
+		verification: make(map[string]string),
+		reset:        make(map[string]string),
+	}
+}
+
+func (m *fakeMailer) SendVerificationEmail(toEmail, _ string, code string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.verification[strings.ToLower(strings.TrimSpace(toEmail))] = code
+	return nil
+}
+
+func (m *fakeMailer) SendPasswordResetEmail(toEmail, _ string, code string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.reset[strings.ToLower(strings.TrimSpace(toEmail))] = code
+	return nil
+}
+
+func (m *fakeMailer) code(email, kind string) (string, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	email = strings.ToLower(strings.TrimSpace(email))
+	if kind == "reset" {
+		code, ok := m.reset[email]
+		return code, ok
+	}
+	code, ok := m.verification[email]
+	return code, ok
+}
 
 func envOr(key, fallback string) string {
 	if value := os.Getenv(key); value != "" {
@@ -37,7 +80,6 @@ func staticFileServer() http.Handler {
 func main() {
 	// Deterministic test credentials. The browser suite logs in with these.
 	os.Setenv("ADMIN_PASSWORD", "admin-test-password")
-	os.Setenv("ENC_KEY", strings.Repeat("k", 32))
 	os.Setenv("LOG_LEVEL", "info")
 	os.Setenv("COOKIE_SECURE", "false")
 	os.Setenv("TRUST_PROXY", "false")
@@ -63,17 +105,30 @@ func main() {
 	}
 	defer store.Close()
 
+	mailer := newFakeMailer()
 	app := router.New(store, &storage.B2Storage{}, router.Options{
 		CookieSecure:     false,
 		TrustProxy:       false,
 		LoginMaxAttempts: 1000,
 		LoginWindow:      time.Minute,
 		LoginBlock:       time.Second,
+		EmailSender:      mailer,
 	})
 
 	mux := http.NewServeMux()
 	mux.Handle("/", app)
 	mux.Handle("/static/", http.StripPrefix("/static/", staticFileServer()))
+
+	// Test-only endpoint: returns the last code the fake mailer recorded.
+	mux.HandleFunc("/test/code", func(w http.ResponseWriter, r *http.Request) {
+		code, ok := mailer.code(r.URL.Query().Get("email"), r.URL.Query().Get("kind"))
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		fmt.Fprint(w, code)
+	})
 
 	addr := envOr("TEST_ADDR", "127.0.0.1:3999")
 	server := &http.Server{

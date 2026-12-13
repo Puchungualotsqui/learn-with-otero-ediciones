@@ -10,7 +10,7 @@ test('professor can create an assignment and student can submit text', async ({ 
   const professorPage = await professorContext.newPage();
   const professorErrors = collectPageErrors(professorPage);
 
-  await login(professorPage, 'prof1', 'password');
+  await login(professorPage, 'prof1@example.com', 'password');
   await professorPage.getByRole('button', { name: 'Asignaciones' }).first().click();
   await expect(professorPage.locator('#assignments-list')).toBeVisible();
 
@@ -29,7 +29,7 @@ test('professor can create an assignment and student can submit text', async ({ 
   const studentPage = await studentContext.newPage();
   const studentErrors = collectPageErrors(studentPage);
 
-  await login(studentPage, 'student1', 'password');
+  await login(studentPage, 'student1@example.com', 'password');
   await studentPage.getByRole('button', { name: 'Asignaciones' }).first().click();
   await expect(studentPage.locator('#assignments-list')).toBeVisible();
   await studentPage.getByRole('button', { name: /Álgebra I/ }).first().click();
@@ -47,7 +47,7 @@ test('professor can create an assignment and student can submit text', async ({ 
 test('student can open the calendar through HTMX', async ({ page }) => {
   const errors = collectPageErrors(page);
 
-  await login(page, 'student1', 'password');
+  await login(page, 'student1@example.com', 'password');
   await page.getByRole('button', { name: 'Calendario' }).click();
   await expect(page.locator('#calendar-wrapper')).toBeVisible();
   expectNoPageErrors(errors);

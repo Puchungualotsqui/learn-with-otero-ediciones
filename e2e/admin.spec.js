@@ -1,41 +1,41 @@
 const { test, expect } = require('@playwright/test');
 const { login, collectPageErrors, expectNoPageErrors } = require('./helpers');
 
+const ADMIN_EMAIL = 'otero_ediciones@gmail.com';
 const ADMIN_PASSWORD = 'admin-test-password';
 
-test('admin create-user form has pointer cursors and creates a user', async ({ page }) => {
+test('admin can manage the school list', async ({ page }) => {
   const errors = collectPageErrors(page);
   const stamp = Date.now();
+  const name = `E2E School ${stamp}`;
 
-  await login(page, 'admin', ADMIN_PASSWORD);
-  await page.goto('/admin/user/create');
+  await login(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await page.goto('/admin/school/manage');
 
-  await expect(page.getByRole('heading', { name: 'Crear Usuario' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Administrar colegios' })).toBeVisible();
 
-  const role = page.locator('select[name="role"]');
-  const grade = page.locator('select[name="grade"]');
-  await expect(role).toHaveCSS('cursor', 'pointer');
-  await expect(grade).toHaveCSS('cursor', 'pointer');
-  await expect(page.getByRole('button', { name: 'Crear Usuario' })).toHaveCSS('cursor', 'pointer');
+  await page.locator('input[x-model="newName"]').fill(name);
+  await page.getByRole('button', { name: 'Agregar', exact: true }).click();
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
 
-  await page.locator('input[name="first_name"]').fill('E2E');
-  await page.locator('input[name="last_name"]').fill(`User${stamp}`);
-  await page.locator('input[name="school"]').fill('E2E School');
-  await page.locator('input[name="email"]').fill(`e2e${stamp}@example.com`);
-  await page.locator('input[name="phone"]').fill('70000000');
-  await role.selectOption('student');
-  await grade.selectOption('1primaria');
-
-  await page.getByRole('button', { name: 'Crear Usuario' }).click();
-  await expect(page.getByText(/Usuario creado correctamente/)).toBeVisible();
+  await expect(page.getByText(/Colegios actualizados/)).toBeVisible();
+  const createdInput = page.locator('#school-manager-wrapper table input[type="text"]').first();
+  await expect(createdInput).toHaveValue(name);
   expectNoPageErrors(errors);
+});
+
+test('admin user creation is not available from the panel', async ({ page }) => {
+  await login(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+
+  const response = await page.goto('/admin/user/create');
+  expect(response.status()).toBe(404);
 });
 
 test('admin can create a class', async ({ page }) => {
   const errors = collectPageErrors(page);
   const stamp = Date.now();
 
-  await login(page, 'admin', ADMIN_PASSWORD);
+  await login(page, ADMIN_EMAIL, ADMIN_PASSWORD);
   await page.goto('/admin/class/create');
 
   await expect(page.getByRole('heading', { name: 'Crear Clase' })).toBeVisible();

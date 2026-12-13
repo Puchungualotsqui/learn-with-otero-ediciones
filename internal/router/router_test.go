@@ -1,6 +1,7 @@
 package router_test
 
 import (
+	"frontend/database/models"
 	"frontend/database/sqlite"
 	"frontend/internal/router"
 	"frontend/storage"
@@ -21,7 +22,6 @@ func newTestApp(t *testing.T) (*sqlite.Store, http.Handler) {
 
 func newTestAppWithOptions(t *testing.T, opts router.Options) (*sqlite.Store, http.Handler) {
 	t.Helper()
-	t.Setenv("ENC_KEY", strings.Repeat("k", 32))
 	t.Setenv("ADMIN_PASSWORD", "admin-test-password")
 
 	store, err := sqlite.Init(filepath.Join(t.TempDir(), "school.sqlite"), false)
@@ -31,6 +31,58 @@ func newTestAppWithOptions(t *testing.T, opts router.Options) (*sqlite.Store, ht
 	t.Cleanup(func() { _ = store.Close() })
 
 	return store, router.New(store, (*storage.B2Storage)(nil), opts)
+}
+
+func createTestUser(t *testing.T, store *sqlite.Store, username, password, role, email string) {
+	t.Helper()
+
+	schools, err := store.ListSchools()
+	if err != nil {
+		t.Fatalf("list schools: %v", err)
+	}
+
+	var schoolIDs []int
+	var grades []string
+	if role != "admin" {
+		if len(schools) == 0 {
+			t.Fatal("test database has no schools")
+		}
+		schoolIDs = []int{schools[0].ID}
+		grades = []string{"1primaria"}
+	}
+
+	if _, err := store.CreateUser(sqlite.NewUser{
+		Username:      username,
+		PlainPassword: password,
+		FirstName:     "Test",
+		FirstLastName: "User",
+		Role:          role,
+		PhoneNumber:   "123",
+		Email:         email,
+		SchoolIDs:     schoolIDs,
+		Grades:        grades,
+	}); err != nil {
+		t.Fatalf("create test user: %v", err)
+	}
+}
+
+type testMailer struct {
+	verificationCode  string
+	resetCode         string
+	verificationSends int
+	resetSends        int
+}
+
+func (m *testMailer) SendVerificationEmail(_, _, code string) error {
+	m.verificationCode = code
+	m.verificationSends++
+	return nil
+}
+
+func (m *testMailer) SendPasswordResetEmail(_, _, code string) error {
+	m.resetCode = code
+	m.resetSends++
+	return nil
 }
 
 func csrfTokenFrom(t *testing.T, handler http.Handler) (string, *http.Cookie) {
@@ -59,6 +111,12 @@ func requestWithSession(method, path, body, sessionID, csrfToken string) *http.R
 		req.AddCookie(&http.Cookie{Name: "csrf_token", Value: csrfToken})
 		req.Header.Set("X-CSRF-Token", csrfToken)
 	}
+	return req
+}
+
+func htmxRequestWithSession(method, path, body, sessionID, csrfToken string) *http.Request {
+	req := requestWithSession(method, path, body, sessionID, csrfToken)
+	req.Header.Set("HX-Request", "true")
 	return req
 }
 
@@ -127,18 +185,16 @@ func TestLoginRateLimitBlocksRepeatedFailures(t *testing.T) {
 		LoginBlock:       time.Minute,
 	})
 
-	if _, err := store.CreateUser("student", "correct-password", "Test", "Student", "student", "School", "1primaria", "s@example.com", "123"); err != nil {
-		t.Fatal(err)
-	}
+	createTestUser(t, store, "student", "correct-password", "student", "s@example.com")
 
-	first := url.Values{"username": {"student"}, "password": {"wrong"}}
+	first := url.Values{"email": {"s@example.com"}, "password": {"wrong"}}
 	rec := httptest.NewRecorder()
 	app.ServeHTTP(rec, requestWithSession(http.MethodPost, "/login", first.Encode(), "", ""))
 	if !strings.Contains(rec.Body.String(), "incorrectos") {
 		t.Fatalf("expected generic login error, got %q", rec.Body.String())
 	}
 
-	second := url.Values{"username": {"student"}, "password": {"correct-password"}}
+	second := url.Values{"email": {"s@example.com"}, "password": {"correct-password"}}
 	rec = httptest.NewRecorder()
 	app.ServeHTTP(rec, requestWithSession(http.MethodPost, "/login", second.Encode(), "", ""))
 	if !strings.Contains(rec.Body.String(), "Demasiados intentos") {
@@ -150,8 +206,8 @@ func TestLoginCreatesSessionAndCSRFCookie(t *testing.T) {
 	_, app := newTestApp(t)
 	token, _ := csrfTokenFrom(t, app)
 
-	form := url.Values{"username": {"admin"}, "password": {"admin-test-password"}}
-	req := requestWithSession(http.MethodPost, "/login", form.Encode(), "", "")
+	form := url.Values{"email": {"otero_ediciones@gmail.com"}, "password": {"admin-test-password"}}
+	req := htmxRequestWithSession(http.MethodPost, "/login", form.Encode(), "", "")
 	rec := httptest.NewRecorder()
 	app.ServeHTTP(rec, req)
 
@@ -186,9 +242,7 @@ func TestAdminRoutesRequireAdminRole(t *testing.T) {
 	store, app := newTestApp(t)
 	token, _ := csrfTokenFrom(t, app)
 
-	if _, err := store.CreateUser("student", "student-pass", "Test", "Student", "student", "School", "1primaria", "s@example.com", "123"); err != nil {
-		t.Fatal(err)
-	}
+	createTestUser(t, store, "student", "student-pass", "student", "s@example.com")
 	studentSession, err := store.GenerateSession("student")
 	if err != nil {
 		t.Fatal(err)
@@ -229,9 +283,7 @@ func TestStudentCannotUpdateSubmissionAfterDeadline(t *testing.T) {
 	store, app := newTestApp(t)
 	token, _ := csrfTokenFrom(t, app)
 
-	if _, err := store.CreateUser("student", "student-pass", "Test", "Student", "student", "School", "1primaria", "s@example.com", "123"); err != nil {
-		t.Fatal(err)
-	}
+	createTestUser(t, store, "student", "student-pass", "student", "s@example.com")
 	class, err := store.CreateClass("Literature", "Test class", "1primaria", "literatura")
 	if err != nil {
 		t.Fatal(err)
@@ -268,9 +320,7 @@ func TestStudentCannotUpdateSubmissionAfterDeadline(t *testing.T) {
 func TestAdminClassFormDoesNotExposePasswordMaterial(t *testing.T) {
 	store, app := newTestApp(t)
 
-	if _, err := store.CreateUser("student", "student-pass", "Test", "Student", "student", "School", "1primaria", "s@example.com", "123"); err != nil {
-		t.Fatal(err)
-	}
+	createTestUser(t, store, "student", "student-pass", "student", "s@example.com")
 	class, err := store.CreateClass("Literature", "Test class", "1primaria", "literatura")
 	if err != nil {
 		t.Fatal(err)
@@ -303,12 +353,8 @@ func TestAdminClassFormDoesNotExposePasswordMaterial(t *testing.T) {
 func TestLateStudentJoiningGetsSubmissionRows(t *testing.T) {
 	store, _ := newTestApp(t)
 
-	if _, err := store.CreateUser("first", "password", "First", "Student", "student", "School", "1primaria", "f@example.com", "1"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.CreateUser("late", "password", "Late", "Student", "student", "School", "1primaria", "l@example.com", "2"); err != nil {
-		t.Fatal(err)
-	}
+	createTestUser(t, store, "first", "password", "student", "f@example.com")
+	createTestUser(t, store, "late", "password", "student", "l@example.com")
 	class, err := store.CreateClass("Literature", "Test class", "1primaria", "literatura")
 	if err != nil {
 		t.Fatal(err)
@@ -333,9 +379,7 @@ func TestStudentCannotGrade(t *testing.T) {
 	store, app := newTestApp(t)
 	token, _ := csrfTokenFrom(t, app)
 
-	if _, err := store.CreateUser("student", "student-pass", "Test", "Student", "student", "School", "1primaria", "s@example.com", "123"); err != nil {
-		t.Fatal(err)
-	}
+	createTestUser(t, store, "student", "student-pass", "student", "s@example.com")
 	class, err := store.CreateClass("Literature", "Test class", "1primaria", "literatura")
 	if err != nil {
 		t.Fatal(err)
@@ -366,9 +410,7 @@ func TestStudentCannotGrade(t *testing.T) {
 func TestAssetViewerNeverExposesStorageURL(t *testing.T) {
 	store, app := newTestApp(t)
 
-	if _, err := store.CreateUser("student", "student-pass", "Test", "Student", "student", "School", "1primaria", "s@example.com", "123"); err != nil {
-		t.Fatal(err)
-	}
+	createTestUser(t, store, "student", "student-pass", "student", "s@example.com")
 	class, err := store.CreateClass("Literature", "Test class", "1primaria", "literatura")
 	if err != nil {
 		t.Fatal(err)
@@ -416,9 +458,7 @@ func TestAssetViewerNeverExposesStorageURL(t *testing.T) {
 func TestHomeHidesResourcesTabWithoutVisibleAssets(t *testing.T) {
 	store, app := newTestApp(t)
 
-	if _, err := store.CreateUser("student", "student-pass", "Test", "Student", "student", "School", "1primaria", "s@example.com", "123"); err != nil {
-		t.Fatal(err)
-	}
+	createTestUser(t, store, "student", "student-pass", "student", "s@example.com")
 	class, err := store.CreateClass("Literature", "Test class", "1primaria", "literatura")
 	if err != nil {
 		t.Fatal(err)
@@ -454,5 +494,335 @@ func TestHomeHidesResourcesTabWithoutVisibleAssets(t *testing.T) {
 
 	if !strings.Contains(renderHome(), "/recursos") {
 		t.Fatal("home should show the Recursos tab when the class has a visible asset")
+	}
+}
+
+func sessionFrom(rec *httptest.ResponseRecorder) string {
+	for _, cookie := range rec.Result().Cookies() {
+		if cookie.Name == "session_id" && cookie.Value != "" {
+			return cookie.Value
+		}
+	}
+	return ""
+}
+
+func registerForm(t *testing.T, store *sqlite.Store, role, email string) url.Values {
+	t.Helper()
+	schools, err := store.ListSchools()
+	if err != nil || len(schools) == 0 {
+		t.Fatalf("list schools: %v", err)
+	}
+
+	values := url.Values{
+		"email":            {email},
+		"first_name":       {"Ana"},
+		"second_name":      {"María"},
+		"first_last_name":  {"Pérez"},
+		"second_last_name": {"Gómez"},
+		"phone":            {"70000000"},
+		"role":             {role},
+		"password":         {"password123"},
+		"password_confirm": {"password123"},
+	}
+
+	if role == "student" {
+		values.Set("school_id", itoa(schools[0].ID))
+		values.Set("grade", "1primaria")
+	} else {
+		values.Add("school_ids", itoa(schools[0].ID))
+		values.Add("grades", "1primaria")
+	}
+	return values
+}
+
+func TestRegistrationVerificationAndLogin(t *testing.T) {
+	mailer := &testMailer{}
+	store, app := newTestAppWithOptions(t, router.Options{EmailSender: mailer})
+	token, _ := csrfTokenFrom(t, app)
+
+	const email = "nueva@example.com"
+	form := registerForm(t, store, "student", email)
+
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/register", form.Encode(), "", token))
+	if redirect := rec.Header().Get("HX-Redirect"); !strings.HasPrefix(redirect, "/verify?email=") {
+		t.Fatalf("expected verification redirect, got %q: %s", redirect, rec.Body.String())
+	}
+	if len(mailer.verificationCode) != 6 {
+		t.Fatalf("expected a 6-digit verification code, got %q", mailer.verificationCode)
+	}
+
+	user, err := store.GetUserByEmail(email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if user.EmailVerified {
+		t.Fatal("new registration should start unverified")
+	}
+	if user.FullName() != "Ana María Pérez Gómez" {
+		t.Fatalf("unexpected full name: %q", user.FullName())
+	}
+	if len(user.Schools) != 1 || len(user.Grades) != 1 {
+		t.Fatalf("student profile not stored: %+v", user)
+	}
+
+	verify := url.Values{"email": {email}, "code": {mailer.verificationCode}}
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/verify", verify.Encode(), "", token))
+	if rec.Header().Get("HX-Redirect") != "/" {
+		t.Fatalf("expected verified redirect, got %q: %s", rec.Header().Get("HX-Redirect"), rec.Body.String())
+	}
+	session := sessionFrom(rec)
+	if session == "" {
+		t.Fatal("verification did not create a session")
+	}
+
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, requestWithSession(http.MethodGet, "/", "", session, ""))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("verified home returned %d: %s", rec.Code, rec.Body.String())
+	}
+
+	user, err = store.GetUserByEmail(email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !user.EmailVerified {
+		t.Fatal("email was not marked verified")
+	}
+
+	login := url.Values{"email": {email}, "password": {"password123"}}
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/login", login.Encode(), "", token))
+	if rec.Header().Get("HX-Redirect") != "/" || sessionFrom(rec) == "" {
+		t.Fatalf("verified login failed: %s", rec.Body.String())
+	}
+}
+
+func TestUnverifiedLoginIsBlocked(t *testing.T) {
+	mailer := &testMailer{}
+	store, app := newTestAppWithOptions(t, router.Options{EmailSender: mailer})
+	token, _ := csrfTokenFrom(t, app)
+
+	const email = "pendiente@example.com"
+	form := registerForm(t, store, "student", email)
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/register", form.Encode(), "", token))
+	if rec.Header().Get("HX-Redirect") == "" {
+		t.Fatalf("registration failed: %s", rec.Body.String())
+	}
+
+	login := url.Values{"email": {email}, "password": {"password123"}}
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/login", login.Encode(), "", token))
+	if !strings.Contains(rec.Body.String(), "no está verificado") {
+		t.Fatalf("expected unverified message, got %q", rec.Body.String())
+	}
+	if sessionFrom(rec) != "" {
+		t.Fatal("unverified account received a session")
+	}
+}
+
+func TestProfessorCanRegisterMultipleSchoolsAndGrades(t *testing.T) {
+	mailer := &testMailer{}
+	store, app := newTestAppWithOptions(t, router.Options{EmailSender: mailer})
+	token, _ := csrfTokenFrom(t, app)
+
+	if err := store.CreateSchools([]string{"Colegio Secundario"}); err != nil {
+		t.Fatal(err)
+	}
+	schools, err := store.ListSchools()
+	if err != nil || len(schools) < 2 {
+		t.Fatalf("expected two schools: %v", err)
+	}
+
+	const email = "profesor@example.com"
+	form := url.Values{
+		"email":            {email},
+		"first_name":       {"Carlos"},
+		"first_last_name":  {"Rojas"},
+		"second_last_name": {"Vargas"},
+		"phone":            {"71111111"},
+		"role":             {"professor"},
+		"password":         {"password123"},
+		"password_confirm": {"password123"},
+		"school_ids":       {itoa(schools[0].ID), itoa(schools[1].ID)},
+		"grades":           {"1primaria", "2secundaria"},
+	}
+
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/register", form.Encode(), "", token))
+	if redirect := rec.Header().Get("HX-Redirect"); !strings.HasPrefix(redirect, "/verify?email=") {
+		t.Fatalf("professor registration failed: %q %s", redirect, rec.Body.String())
+	}
+
+	user, err := store.GetUserByEmail(email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(user.Schools) != 2 || len(user.Grades) != 2 {
+		t.Fatalf("professor profile not stored: %+v", user)
+	}
+}
+
+func TestPasswordResetFlow(t *testing.T) {
+	mailer := &testMailer{}
+	store, app := newTestAppWithOptions(t, router.Options{EmailSender: mailer})
+	token, _ := csrfTokenFrom(t, app)
+
+	const email = "reset@example.com"
+	createTestUser(t, store, "resetuser", "old-password", "student", email)
+
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/forgot-password", url.Values{"email": {email}}.Encode(), "", token))
+	if !strings.Contains(rec.Body.String(), "Si el correo está registrado") {
+		t.Fatalf("unexpected forgot-password response: %q", rec.Body.String())
+	}
+	if len(mailer.resetCode) != 6 {
+		t.Fatalf("expected reset code, got %q", mailer.resetCode)
+	}
+
+	reset := url.Values{
+		"email":            {email},
+		"code":             {mailer.resetCode},
+		"password":         {"new-password"},
+		"password_confirm": {"new-password"},
+	}
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/reset-password", reset.Encode(), "", token))
+	if rec.Header().Get("HX-Redirect") != "/login?reset=1" {
+		t.Fatalf("reset failed: %q %s", rec.Header().Get("HX-Redirect"), rec.Body.String())
+	}
+
+	oldLogin := url.Values{"email": {email}, "password": {"old-password"}}
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/login", oldLogin.Encode(), "", token))
+	if !strings.Contains(rec.Body.String(), "incorrectos") {
+		t.Fatalf("old password still works: %q", rec.Body.String())
+	}
+
+	newLogin := url.Values{"email": {email}, "password": {"new-password"}}
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/login", newLogin.Encode(), "", token))
+	if rec.Header().Get("HX-Redirect") != "/" || sessionFrom(rec) == "" {
+		t.Fatalf("new password login failed: %q %s", rec.Header().Get("HX-Redirect"), rec.Body.String())
+	}
+}
+
+func TestAdminUserCreateRouteIsGone(t *testing.T) {
+	store, app := newTestApp(t)
+	session, err := store.GenerateSession("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, requestWithSession(http.MethodGet, "/admin/user/create", "", session, ""))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for removed create-user route, got %d", rec.Code)
+	}
+}
+
+func TestAdminManagesSchools(t *testing.T) {
+	store, app := newTestApp(t)
+	token, _ := csrfTokenFrom(t, app)
+	session, err := store.GenerateSession("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	add := url.Values{"school_data": {`{"add":["Colegio Nuevo"],"rename":[],"del":[]}`}}
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, requestWithSession(http.MethodPost, "/admin/school/manage/update", add.Encode(), session, token))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Colegios actualizados") {
+		t.Fatalf("add school failed: %d %s", rec.Code, rec.Body.String())
+	}
+
+	schools, err := store.ListSchools()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var created *models.School
+	for _, school := range schools {
+		if school.Name == "Colegio Nuevo" {
+			created = school
+		}
+	}
+	if created == nil {
+		t.Fatal("school was not created")
+	}
+
+	rename := url.Values{"school_data": {`{"add":[],"rename":[{"id":` + itoa(created.ID) + `,"name":"Colegio Renombrado"}],"del":[]}`}}
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, requestWithSession(http.MethodPost, "/admin/school/manage/update", rename.Encode(), session, token))
+	if !strings.Contains(rec.Body.String(), "Colegios actualizados") {
+		t.Fatalf("rename school failed: %s", rec.Body.String())
+	}
+
+	deleteSchool := url.Values{"school_data": {`{"add":[],"rename":[],"del":[` + itoa(created.ID) + `]}`}}
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, requestWithSession(http.MethodPost, "/admin/school/manage/update", deleteSchool.Encode(), session, token))
+	if !strings.Contains(rec.Body.String(), "Colegios actualizados") {
+		t.Fatalf("delete school failed: %s", rec.Body.String())
+	}
+
+	schools, err = store.ListSchools()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, school := range schools {
+		if school.ID == created.ID {
+			t.Fatal("school was not deleted")
+		}
+	}
+}
+
+func TestResendCooldown(t *testing.T) {
+	mailer := &testMailer{}
+	store, app := newTestAppWithOptions(t, router.Options{EmailSender: mailer})
+	token, _ := csrfTokenFrom(t, app)
+
+	const email = "cooldown@example.com"
+	form := registerForm(t, store, "student", email)
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/register", form.Encode(), "", token))
+	if rec.Header().Get("HX-Redirect") == "" {
+		t.Fatalf("registration failed: %s", rec.Body.String())
+	}
+	if mailer.verificationSends != 1 {
+		t.Fatalf("expected one verification email, got %d", mailer.verificationSends)
+	}
+
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/verify/resend", url.Values{"email": {email}}.Encode(), "", token))
+	if !strings.Contains(rec.Body.String(), "Espera") {
+		t.Fatalf("expected resend cooldown message, got %q", rec.Body.String())
+	}
+	if mailer.verificationSends != 1 {
+		t.Fatalf("resend should be blocked during cooldown, sends=%d", mailer.verificationSends)
+	}
+	if rec.Header().Get("HX-Trigger") == "" {
+		t.Fatal("expected resend cooldown trigger header")
+	}
+
+	const resetEmail = "cooldownreset@example.com"
+	createTestUser(t, store, "cooldownreset", "old-password", "student", resetEmail)
+
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/forgot-password", url.Values{"email": {resetEmail}}.Encode(), "", token))
+	if mailer.resetSends != 1 {
+		t.Fatalf("expected one reset email, got %d", mailer.resetSends)
+	}
+	if rec.Header().Get("HX-Trigger") == "" {
+		t.Fatal("expected reset cooldown trigger header")
+	}
+
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/forgot-password", url.Values{"email": {resetEmail}}.Encode(), "", token))
+	if mailer.resetSends != 1 {
+		t.Fatalf("reset resend should be blocked during cooldown, sends=%d", mailer.resetSends)
+	}
+	if !strings.Contains(rec.Body.String(), "Si el correo está registrado") {
+		t.Fatalf("unexpected second forgot-password response: %q", rec.Body.String())
 	}
 }

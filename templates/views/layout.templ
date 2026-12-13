@@ -592,6 +592,130 @@ function renameManager() {
 }
 </script>
 
+<script>
+function schoolManager() {
+  return {
+    schools: [],
+    original: {},
+    toDelete: {},
+    newNames: [],
+    newName: '',
+
+    initExisting(raw) {
+      let list = raw;
+      if (typeof raw === 'string') {
+        try { list = JSON.parse(raw); } catch { return; }
+      }
+      if (!Array.isArray(list)) return;
+      this.schools = list.map(s => ({ id: Number(s.id), name: s.name || '' }));
+      this.original = {};
+      for (const school of this.schools) {
+        this.original[school.id] = school.name;
+      }
+    },
+
+    queueAdd() {
+      const name = (this.newName || '').trim();
+      if (!name) return;
+      const duplicate = this.newNames.some(n => n.toLowerCase() === name.toLowerCase()) ||
+        this.schools.some(s => (s.name || '').trim().toLowerCase() === name.toLowerCase());
+      if (duplicate) return;
+      this.newNames.push(name);
+      this.newName = '';
+    },
+
+    removeNew(index) {
+      this.newNames.splice(index, 1);
+    },
+
+    markForDeletion(id) {
+      this.toDelete[id] = true;
+    },
+
+    restore(id) {
+      delete this.toDelete[id];
+    },
+
+    getPayload() {
+      const rename = [];
+      for (const school of this.schools) {
+        if (this.toDelete[school.id]) continue;
+        const name = (school.name || '').trim();
+        if (!name) continue;
+        if (name !== this.original[school.id]) {
+          rename.push({ id: school.id, name });
+        }
+      }
+      const del = Object.keys(this.toDelete).map(Number);
+      return JSON.stringify({ add: this.newNames, rename, del });
+    },
+
+    handleSubmit(e) {
+      const form = e.target;
+      let hidden = form.querySelector('input[name="school_data"]');
+      if (!hidden) {
+        hidden = document.createElement('input');
+        hidden.type = 'hidden';
+        hidden.name = 'school_data';
+        form.appendChild(hidden);
+      }
+      hidden.value = this.getPayload();
+    }
+  };
+}
+</script>
+
+<script>
+function resendTimer(initial = 0) {
+  return {
+    remaining: Number(initial) || 0,
+    deadline: 0,
+    timer: null,
+
+    init() {
+      if (this.remaining > 0) {
+        this.deadline = Date.now() + this.remaining * 1000;
+        this.startTimer();
+      }
+    },
+
+    tick() {
+      const left = Math.max(0, Math.ceil((this.deadline - Date.now()) / 1000));
+      this.remaining = left;
+      if (left === 0 && this.timer) {
+        clearInterval(this.timer);
+        this.timer = null;
+      }
+    },
+
+    startTimer() {
+      if (this.timer) clearInterval(this.timer);
+      this.timer = setInterval(() => this.tick(), 1000);
+    },
+
+    startCooldown(seconds = 120) {
+      const value = Number(seconds) || 0;
+      if (value <= 0) return;
+      this.remaining = value;
+      this.deadline = Date.now() + value * 1000;
+      this.tick();
+      this.startTimer();
+    },
+
+    format() {
+      const total = Math.max(0, this.remaining);
+      const minutes = Math.floor(total / 60);
+      const seconds = total % 60;
+      return minutes + ':' + String(seconds).padStart(2, '0');
+    },
+
+    destroy() {
+      if (this.timer) clearInterval(this.timer);
+    }
+  };
+}
+</script>
+
 
 
 

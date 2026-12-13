@@ -5,12 +5,12 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
-	"frontend/auth"
 	"frontend/database/models"
 	"frontend/database/sqlite"
 	"frontend/internal/handlers/admin"
 	"frontend/internal/handlers/commonUsers"
 	"frontend/internal/handlers/generics"
+	"frontend/internal/mail"
 	"frontend/internal/render"
 	"frontend/internal/telemetry"
 	"frontend/storage"
@@ -30,6 +30,7 @@ type Options struct {
 	LoginMaxAttempts int
 	LoginWindow      time.Duration
 	LoginBlock       time.Duration
+	EmailSender      mail.Sender
 }
 
 type contextKey string
@@ -50,6 +51,7 @@ type Router struct {
 	storage *storage.B2Storage
 	opts    Options
 	limiter *loginLimiter
+	mailer  mail.Sender
 }
 
 func New(store *sqlite.Store, b2 *storage.B2Storage, opts Options) http.Handler {
@@ -62,17 +64,30 @@ func New(store *sqlite.Store, b2 *storage.B2Storage, opts Options) http.Handler 
 	if opts.LoginBlock <= 0 {
 		opts.LoginBlock = 15 * time.Minute
 	}
+	if opts.EmailSender == nil {
+		opts.EmailSender = mail.SMTPSender{}
+	}
 
 	r := &Router{
 		store:   store,
 		storage: b2,
 		opts:    opts,
 		limiter: newLoginLimiter(opts.LoginMaxAttempts, opts.LoginWindow, opts.LoginBlock),
+		mailer:  opts.EmailSender,
 	}
 
 	public := http.NewServeMux()
 	public.HandleFunc("GET /login", r.handleLoginGet)
 	public.HandleFunc("POST /login", r.handleLoginPost)
+	public.HandleFunc("GET /register", r.handleRegisterGet)
+	public.HandleFunc("POST /register", r.handleRegisterPost)
+	public.HandleFunc("GET /verify", r.handleVerifyGet)
+	public.HandleFunc("POST /verify", r.handleVerifyPost)
+	public.HandleFunc("POST /verify/resend", r.handleVerifyResend)
+	public.HandleFunc("GET /forgot-password", r.handleForgotPasswordGet)
+	public.HandleFunc("POST /forgot-password", r.handleForgotPasswordPost)
+	public.HandleFunc("GET /reset-password", r.handleResetPasswordGet)
+	public.HandleFunc("POST /reset-password", r.handleResetPasswordPost)
 	public.HandleFunc("POST /logout", r.handleLogout)
 	public.HandleFunc("GET /healthz", r.handleHealth)
 
@@ -96,13 +111,9 @@ func New(store *sqlite.Store, b2 *storage.B2Storage, opts Options) http.Handler 
 	protected.HandleFunc("GET /{class}/recursos/page/{asset}/{page}", r.withClass(r.handleAssetPage))
 
 	protected.HandleFunc("GET /admin", r.requireAdmin(r.handleAdminHome))
-	protected.HandleFunc("GET /admin/user/create", r.requireAdmin(r.handleAdminUserCreateDefault))
-	protected.HandleFunc("POST /admin/user/create", r.requireAdmin(r.handleAdminUserCreatePost))
 	protected.HandleFunc("GET /admin/user/modify", r.requireAdmin(r.handleAdminUserModifyDefault))
 	protected.HandleFunc("GET /admin/user/modify/search", r.requireAdmin(r.handleAdminUserModifySearch))
-	protected.HandleFunc("GET /admin/user/modify/reveal-password", r.requireAdmin(r.handleAdminUserRevealPassword))
 	protected.HandleFunc("POST /admin/user/modify/update", r.requireAdmin(r.handleAdminUserModifyUpdate))
-	protected.HandleFunc("POST /admin/user/modify/send-remember-email", r.requireAdmin(r.handleAdminUserRememberPassword))
 	protected.HandleFunc("POST /admin/user/modify/delete", r.requireAdmin(r.handleAdminUserDelete))
 	protected.HandleFunc("GET /admin/user/search", r.requireAdmin(r.handleAdminUserSearchDefault))
 	protected.HandleFunc("GET /admin/user/search/look-up", r.requireAdmin(r.handleAdminUserSearchLookUp))
@@ -120,6 +131,9 @@ func New(store *sqlite.Store, b2 *storage.B2Storage, opts Options) http.Handler 
 	protected.HandleFunc("POST /admin/subject/manage/update", r.requireAdmin(r.handleAdminSubjectManagerUpdate))
 	protected.HandleFunc("GET /admin/subject/rename", r.requireAdmin(r.handleAdminSubjectRenameDefault))
 	protected.HandleFunc("POST /admin/subject/rename/update", r.requireAdmin(r.handleAdminSubjectRenameUpdate))
+
+	protected.HandleFunc("GET /admin/school/manage", r.requireAdmin(r.handleAdminSchoolManagerDefault))
+	protected.HandleFunc("POST /admin/school/manage/update", r.requireAdmin(r.handleAdminSchoolManagerUpdate))
 
 	protected.HandleFunc("GET /admin/asset/manage", r.requireAdmin(r.handleAdminAssetManagerDefault))
 	protected.HandleFunc("GET /admin/asset/manage/list", r.requireAdmin(r.handleAdminAssetList))
@@ -218,94 +232,6 @@ func (r *Router) handleHealth(w http.ResponseWriter, req *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Write([]byte("ok"))
-}
-
-func (r *Router) handleLoginGet(w http.ResponseWriter, req *http.Request) {
-	render.RenderWithLayout(w, req, body.Auth())
-}
-
-func (r *Router) handleLoginPost(w http.ResponseWriter, req *http.Request) {
-	username := strings.TrimSpace(req.FormValue("username"))
-	password := req.FormValue("password")
-
-	limiterKey := username + "|" + clientIP(req, r.opts.TrustProxy)
-	if allowed, retryAfter := r.limiter.allow(limiterKey); !allowed {
-		retrySeconds := int(retryAfter/time.Second) + 1
-		telemetry.Event(req.Context(), "login.rate_limited",
-			"username", username,
-			"retry_after_seconds", retrySeconds,
-		)
-		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("Demasiados intentos. Intenta de nuevo más tarde."))
-		return
-	}
-
-	user, err := r.store.GetUser(username)
-	if err != nil {
-		r.limiter.failure(limiterKey)
-		auth.CheckDummyPassword(password)
-		telemetry.Event(req.Context(), "login.failed", "username", username, "reason", "user_not_found")
-		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("Usuario o contraseña incorrectos"))
-		return
-	}
-
-	if !auth.CheckPassword(user.PasswordHashed, password) {
-		r.limiter.failure(limiterKey)
-		telemetry.Event(req.Context(), "login.failed", "username", username, "reason", "bad_password")
-		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("Usuario o contraseña incorrectos"))
-		return
-	}
-
-	r.limiter.success(limiterKey)
-	telemetry.SetActor(req.Context(), user.Username, user.Role)
-
-	sessionID, err := r.store.GenerateSession(username)
-	if err != nil {
-		telemetry.Error(req.Context(), "login.session_failed", err, "username", username)
-		http.Error(w, "Error creando sesión", http.StatusInternalServerError)
-		return
-	}
-
-	telemetry.Event(req.Context(), "login.success", "username", username, "role", user.Role)
-
-	http.SetCookie(w, &http.Cookie{
-		Name:     "session_id",
-		Value:    sessionID,
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   r.opts.CookieSecure,
-		SameSite: http.SameSiteLaxMode,
-	})
-
-	w.Header().Set("HX-Redirect", "/")
-}
-
-func (r *Router) handleLogout(w http.ResponseWriter, req *http.Request) {
-	cookie, err := req.Cookie("session_id")
-	if err == nil {
-		if username, lookupErr := r.store.GetUserFromSession(cookie.Value); lookupErr == nil {
-			if user, userErr := r.store.GetUser(username); userErr == nil {
-				telemetry.SetActor(req.Context(), user.Username, user.Role)
-			}
-			telemetry.Event(req.Context(), "logout", "username", username)
-		}
-		_ = r.store.DeleteSession(cookie.Value)
-	}
-
-	http.SetCookie(w, &http.Cookie{
-		Name:     "session_id",
-		Value:    "",
-		Path:     "/",
-		MaxAge:   -1,
-		HttpOnly: true,
-		Secure:   r.opts.CookieSecure,
-		SameSite: http.SameSiteLaxMode,
-	})
-
-	w.Header().Set("HX-Redirect", "/login")
-	w.WriteHeader(http.StatusOK)
 }
 
 func (r *Router) handleHome(w http.ResponseWriter, req *http.Request) {
@@ -439,26 +365,14 @@ func (r *Router) handleAdminHome(w http.ResponseWriter, req *http.Request) {
 	admin.HandleAdminDefault(w, req)
 }
 
-func (r *Router) handleAdminUserCreateDefault(w http.ResponseWriter, req *http.Request) {
-	admin.HandleAdminUserCreateDefault(w, req)
-}
-func (r *Router) handleAdminUserCreatePost(w http.ResponseWriter, req *http.Request) {
-	admin.HandleAdminUserCreatePost(r.store, w, req)
-}
 func (r *Router) handleAdminUserModifyDefault(w http.ResponseWriter, req *http.Request) {
 	admin.HandleAdminUserModifyDefault(w, req)
 }
 func (r *Router) handleAdminUserModifySearch(w http.ResponseWriter, req *http.Request) {
 	admin.HandleAdminUserModifySearch(r.store, w, req)
 }
-func (r *Router) handleAdminUserRevealPassword(w http.ResponseWriter, req *http.Request) {
-	admin.HandleAdminUserRevealPassword(r.store, w, req)
-}
 func (r *Router) handleAdminUserModifyUpdate(w http.ResponseWriter, req *http.Request) {
 	admin.HandleAdminUserModifyUpdate(r.store, w, req)
-}
-func (r *Router) handleAdminUserRememberPassword(w http.ResponseWriter, req *http.Request) {
-	admin.HandleAdminUserRememberPassword(r.store, w, req)
 }
 func (r *Router) handleAdminUserDelete(w http.ResponseWriter, req *http.Request) {
 	admin.HandleAdminUserDelete(r.store, w, req)
@@ -506,6 +420,12 @@ func (r *Router) handleAdminSubjectRenameDefault(w http.ResponseWriter, req *htt
 }
 func (r *Router) handleAdminSubjectRenameUpdate(w http.ResponseWriter, req *http.Request) {
 	admin.HandleAdminSubjectRenameUpdate(r.store, w, req)
+}
+func (r *Router) handleAdminSchoolManagerDefault(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminSchoolsManagerDefault(r.store, w, req)
+}
+func (r *Router) handleAdminSchoolManagerUpdate(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminSchoolManagerUpdate(r.store, w, req)
 }
 
 func (r *Router) handleAdminAssetManagerDefault(w http.ResponseWriter, req *http.Request) {

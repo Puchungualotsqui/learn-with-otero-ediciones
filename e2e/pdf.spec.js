@@ -5,7 +5,7 @@ test('PDF.js 6 renders a local PDF in the browser', async ({ page }) => {
   const errors = collectPageErrors(page);
 
   await page.goto('/login');
-  await expect(page.locator('input[name="username"]')).toBeVisible();
+  await expect(page.locator('input[name="email"]')).toBeVisible();
   await page.waitForFunction(() => typeof window.initPDFViewer === 'function');
 
   await page.evaluate(async () => {
