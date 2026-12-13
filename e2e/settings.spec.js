@@ -19,26 +19,49 @@ test('a student can update their profile and password from settings', async ({ p
   await expect(page).toHaveURL(/\/settings/);
   await expect(page.getByRole('heading', { name: 'Configuración de la cuenta' })).toBeVisible();
 
-  // Names require a verification code.
+  // The page background must cover the viewport even after scrolling a long page.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const background = await page.evaluate(() => {
+    const el = document.getElementById('page-background');
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    return { position: getComputedStyle(el).position, top: Math.round(rect.top), height: Math.round(rect.height), viewport: window.innerHeight };
+  });
+  expect(background).not.toBeNull();
+  expect(background.position).toBe('fixed');
+  expect(background.top).toBe(0);
+  expect(background.height).toBeGreaterThanOrEqual(background.viewport - 1);
+  await page.evaluate(() => window.scrollTo(0, 0));
+
+  // "Guardar" activates only after a change, then opens the code modal.
+  const nameSave = page.locator('button[hx-post="/settings/code/name"]');
+  await expect(nameSave).toBeDisabled();
   await page.locator('#settings-first-name').fill('Renombrado');
-  await page.locator('button[hx-post="/settings/code/name"]').click();
-  await expect(page.locator('#settings-name-msg')).toContainText('enviamos un código');
+  await expect(nameSave).toBeEnabled();
+  await nameSave.click();
+
+  await expect(page.locator('#settings-name-status')).toContainText('enviamos un código');
   const nameCode = await codeFor(request, email, 'change');
   await page.locator('#settings-name-code').fill(nameCode);
-  await page.getByRole('button', { name: 'Guardar datos' }).click();
+  await page.locator('button[hx-post="/settings/name"]').click();
+
   await expect(page).toHaveURL(/\/settings\?updated=name/);
   await expect(page.getByText('Datos personales actualizados')).toBeVisible();
   await expect(page.locator('#settings-first-name')).toHaveValue('Renombrado');
 
-  // A password change requires a code sent to the email address.
+  // Password uses the same Guardar -> modal -> code workflow.
+  const passwordSave = page.locator('button[hx-post="/settings/code/password"]');
+  await expect(passwordSave).toBeDisabled();
   await page.locator('#settings-password').fill(newPassword);
   await page.locator('#settings-password-confirm').fill(newPassword);
-  await page.locator('button[hx-post="/settings/code/password"]').click();
-  await expect(page.locator('#settings-password-msg')).toContainText('enviamos un código');
+  await expect(passwordSave).toBeEnabled();
+  await passwordSave.click();
 
-  const code = await codeFor(request, email, 'change');
-  await page.locator('#settings-password-code').fill(code);
-  await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
+  await expect(page.locator('#settings-password-status')).toContainText('enviamos un código');
+  const passwordCode = await codeFor(request, email, 'change');
+  await page.locator('#settings-password-code').fill(passwordCode);
+  await page.locator('button[hx-post="/settings/password"]').click();
+
   await expect(page).toHaveURL(/\/settings\?updated=password/);
   await expect(page.getByText('Contraseña actualizada')).toBeVisible();
 

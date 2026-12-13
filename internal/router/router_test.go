@@ -1005,3 +1005,28 @@ func TestSettingsSchoolAndGradeChange(t *testing.T) {
 		t.Fatalf("grade not updated: %+v", updated.Grades)
 	}
 }
+
+func TestDuplicateRegistrationDoesNotResendCode(t *testing.T) {
+	mailer := &testMailer{}
+	store, app := newTestAppWithOptions(t, router.Options{EmailSender: mailer})
+	token, _ := csrfTokenFrom(t, app)
+
+	const email = "dup@example.com"
+	form := registerForm(t, store, "student", email)
+
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/register", form.Encode(), "", token))
+	if mailer.verificationSends != 1 {
+		t.Fatalf("expected one verification email, got %d: %s", mailer.verificationSends, rec.Body.String())
+	}
+
+	// A second immediate submission (double click/retry) must not send another code.
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, htmxRequestWithSession(http.MethodPost, "/register", form.Encode(), "", token))
+	if mailer.verificationSends != 1 {
+		t.Fatalf("duplicate registration sent another email, sends=%d", mailer.verificationSends)
+	}
+	if redirect := rec.Header().Get("HX-Redirect"); !strings.HasPrefix(redirect, "/verify?email=") {
+		t.Fatalf("expected verification redirect, got %q: %s", redirect, rec.Body.String())
+	}
+}

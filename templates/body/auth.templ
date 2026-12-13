@@ -110,6 +110,7 @@ templ Register(schools []*models.School, message string) {
 			</p>
 
 			<form hx-post="/register" hx-target="#register-msg" hx-swap="innerHTML"
+				hx-disabled-elt="find button[type='submit']"
 				x-data="{ role: 'student' }"
 				class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-4">
 
@@ -248,7 +249,7 @@ templ Register(schools []*models.School, message string) {
 				<div class="md:col-span-2 pt-2">
 					<button type="submit" disabled?={ len(schools) == 0 }
 						class="w-full py-3 rounded-full bg-gradient-to-r from-red-500 to-red-700 text-white font-semibold shadow-lg hover:scale-[1.01] transform transition duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
-						Crear cuenta y enviar código
+						Crear cuenta
 					</button>
 				</div>
 			</form>

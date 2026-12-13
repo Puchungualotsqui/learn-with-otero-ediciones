@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net"
 	"net/smtp"
-	"net/url"
 	"os"
 )
 
@@ -58,10 +57,9 @@ func (SMTPSender) SendVerificationEmail(toEmail, fullName, code string) error {
 	body := fmt.Sprintf(
 		"Hola %s,\n\n"+
 			"Tu código de verificación es: %s\n\n"+
-			"Ingresa en https://www.aprendiendoconoteroediciones.com/verify?email=%s "+
-			"y escribe el código. El código vence en 30 minutos.\n\n"+
+			"El código vence en 30 minutos.\n\n"+
 			"Si no creaste una cuenta, puedes ignorar este mensaje.",
-		fullName, code, url.QueryEscape(toEmail),
+		fullName, code,
 	)
 	return sendPlainText(toEmail, verificationSubject, body)
 }
@@ -71,10 +69,9 @@ func (SMTPSender) SendPasswordResetEmail(toEmail, fullName, code string) error {
 		"Hola %s,\n\n"+
 			"Recibimos una solicitud para restablecer tu contraseña.\n\n"+
 			"Tu código de restablecimiento es: %s\n\n"+
-			"Ingresa en https://www.aprendiendoconoteroediciones.com/reset-password?email=%s "+
-			"y usa el código para elegir una nueva contraseña. El código vence en 30 minutos.\n\n"+
+			"El código vence en 30 minutos.\n\n"+
 			"Si no solicitaste este cambio, ignora este mensaje.",
-		fullName, code, url.QueryEscape(toEmail),
+		fullName, code,
 	)
 	return sendPlainText(toEmail, resetSubject, body)
 }
@@ -84,8 +81,7 @@ func (SMTPSender) SendAccountChangeEmail(toEmail, fullName, changeLabel, code st
 		"Hola %s,\n\n"+
 			"Recibimos una solicitud para cambiar %s de tu cuenta.\n\n"+
 			"Tu código de confirmación es: %s\n\n"+
-			"Ingresa en https://www.aprendiendoconoteroediciones.com/settings "+
-			"y usa el código para confirmar el cambio. El código vence en 15 minutos.\n\n"+
+			"El código vence en 15 minutos.\n\n"+
 			"Si no solicitaste este cambio, ignora este mensaje y tu cuenta seguirá igual.",
 		fullName, changeLabel, code,
 	)

@@ -167,6 +167,17 @@ func (r *Router) handleRegisterPost(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	// A registration may be submitted more than once (double click, browser or
+	// proxy retry). If a pending account already has a fresh code, reuse it
+	// instead of sending a second email with a different code.
+	if existing, lookupErr := r.store.GetUserByEmail(email); lookupErr == nil && !existing.EmailVerified {
+		if wait := cooldownRemaining(existing.VerificationExpiresAt, verificationCodeTTL, codeResendCooldown); wait > 0 {
+			telemetry.Event(req.Context(), "register.duplicate_pending", "username", existing.Username)
+			redirectAuth(w, req, "/verify?email="+url.QueryEscape(email))
+			return
+		}
+	}
+
 	sendKey := "verification-send|" + email + "|" + clientIP(req, r.opts.TrustProxy)
 	if allowed, retryAfter := r.limiter.allow(sendKey); !allowed {
 		telemetry.Event(req.Context(), "register.rate_limited", "retry_after_seconds", int(retryAfter/time.Second)+1)

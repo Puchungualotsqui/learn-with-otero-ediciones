@@ -23,89 +23,117 @@ templ Settings(user *models.User, schools []*models.School, notice string) {
 		<!-- Personal data -->
 		<section class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
 			<h2 class="text-lg font-semibold text-gray-800">Datos personales</h2>
-			<p class="text-sm text-gray-500 mt-1 mb-4">Tu correo electrónico no se puede cambiar aquí. Confirma los cambios con un código enviado a tu correo.</p>
+			<p class="text-sm text-gray-500 mt-1 mb-4">Tu correo electrónico no se puede cambiar aquí. Al guardar te enviaremos un código de confirmación.</p>
 
-			<form hx-post="/settings/name" hx-target="#settings-name-msg" hx-swap="innerHTML"
+			<form x-data={ settingsFormAttrs } @input="check()" @change="check()" @keydown.enter.prevent="null"
 				class="grid grid-cols-1 md:grid-cols-2 gap-4">
 				<div class="flex flex-col">
-					<label for="settings-first-name" class="text-sm font-medium text-gray-700 mb-1">Primer nombre</label>
-					<input id="settings-first-name" type="text" name="first_name" value={ user.FirstName } required
-						class="w-full px-4 py-3 rounded-xl bg-white border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none text-gray-800"/>
+					<label for="settings-first-name" class={ settingsLabelClass }>Primer nombre</label>
+					<input id="settings-first-name" type="text" name="first_name" value={ user.FirstName }
+						data-field="first_name" data-initial={ user.FirstName } required class={ settingsInputClass }/>
 				</div>
 				<div class="flex flex-col">
-					<label for="settings-second-name" class="text-sm font-medium text-gray-700 mb-1">Segundo nombre (opcional)</label>
+					<label for="settings-second-name" class={ settingsLabelClass }>Segundo nombre (opcional)</label>
 					<input id="settings-second-name" type="text" name="second_name" value={ user.SecondName }
-						class="w-full px-4 py-3 rounded-xl bg-white border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none text-gray-800"/>
+						data-field="second_name" data-initial={ user.SecondName } class={ settingsInputClass }/>
 				</div>
 				<div class="flex flex-col">
-					<label for="settings-first-last-name" class="text-sm font-medium text-gray-700 mb-1">Primer apellido</label>
-					<input id="settings-first-last-name" type="text" name="first_last_name" value={ user.FirstLastName } required
-						class="w-full px-4 py-3 rounded-xl bg-white border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none text-gray-800"/>
+					<label for="settings-first-last-name" class={ settingsLabelClass }>Primer apellido</label>
+					<input id="settings-first-last-name" type="text" name="first_last_name" value={ user.FirstLastName }
+						data-field="first_last_name" data-initial={ user.FirstLastName } required class={ settingsInputClass }/>
 				</div>
 				<div class="flex flex-col">
-					<label for="settings-second-last-name" class="text-sm font-medium text-gray-700 mb-1">Segundo apellido</label>
+					<label for="settings-second-last-name" class={ settingsLabelClass }>Segundo apellido</label>
 					<input id="settings-second-last-name" type="text" name="second_last_name" value={ user.SecondLastName }
-						class="w-full px-4 py-3 rounded-xl bg-white border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none text-gray-800"/>
+						data-field="second_last_name" data-initial={ user.SecondLastName } class={ settingsInputClass }/>
 				</div>
-				<div class="md:col-span-2 flex flex-col">
-					<label for="settings-name-code" class="text-sm font-medium text-gray-700 mb-1">Código de verificación</label>
-					<input id="settings-name-code" type="text" name="code" inputmode="numeric" maxlength="6"
-						placeholder="6 dígitos" autocomplete="one-time-code"
-						class="w-full px-4 py-3 rounded-xl bg-white border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none text-gray-800"/>
-				</div>
-				<div class="md:col-span-2 flex flex-wrap gap-3 justify-end">
+
+				<div class="md:col-span-2 flex justify-end">
 					<button type="button"
-						hx-post="/settings/code/name" hx-target="#settings-name-msg" hx-swap="innerHTML"
-						class="px-5 py-2 rounded-full border border-red-600 text-red-600 font-medium hover:bg-red-50 transition cursor-pointer">
-						Enviar código
+						hx-post="/settings/code/name" hx-target="#settings-name-status" hx-swap="innerHTML"
+						@click="modal = true" :disabled="!dirty"
+						class={ settingsPrimaryBtn }>
+						Guardar
 					</button>
-					<button type="submit"
-						class="px-5 py-2 rounded-full bg-gradient-to-r from-red-500 to-red-700 text-white font-semibold shadow hover:scale-[1.01] transform transition duration-200 cursor-pointer">
-						Guardar datos
-					</button>
+				</div>
+
+				<div x-show="modal" x-cloak @click.self="modal = false"
+					class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+					<div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
+						<h3 class="text-lg font-semibold text-gray-800">Confirmar cambio</h3>
+						<p class="text-sm text-gray-500 mt-1">Enviamos un código de 6 dígitos a tu correo. Escríbelo para guardar los cambios.</p>
+						<div id="settings-name-status" aria-live="polite" class="mt-3 text-sm"></div>
+						<div class="flex flex-col mt-3">
+							<label for="settings-name-code" class={ settingsLabelClass }>Código de verificación</label>
+							<input id="settings-name-code" type="text" name="code" inputmode="numeric" pattern="[0-9]{6}"
+								maxlength="6" placeholder="6 dígitos" autocomplete="one-time-code" required class={ settingsInputClass }/>
+						</div>
+						<div class="mt-4 flex justify-end gap-3">
+							<button type="button" @click="modal = false" class={ settingsSecondaryBtn }>Cancelar</button>
+							<button type="button"
+								hx-post="/settings/name" hx-include="closest form"
+								hx-target="#settings-name-status" hx-swap="innerHTML"
+								class={ settingsPrimaryBtn }>
+								Confirmar y guardar
+							</button>
+						</div>
+					</div>
 				</div>
 			</form>
-			<div id="settings-name-msg" aria-live="polite" class="mt-3 text-sm"></div>
 		</section>
 
 		<!-- Password -->
 		<section class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
 			<h2 class="text-lg font-semibold text-gray-800">Contraseña</h2>
-			<p class="text-sm text-gray-500 mt-1 mb-4">Solicita un código a tu correo para confirmar el cambio.</p>
+			<p class="text-sm text-gray-500 mt-1 mb-4">Al guardar te enviaremos un código de confirmación a tu correo.</p>
 
-			<form hx-post="/settings/password" hx-target="#settings-password-msg" hx-swap="innerHTML"
+			<form x-data={ settingsFormAttrs } @input="check()" @change="check()" @keydown.enter.prevent="null"
 				class="grid grid-cols-1 md:grid-cols-2 gap-4">
 				<div class="flex flex-col md:col-span-2">
-					<label for="settings-password" class="text-sm font-medium text-gray-700 mb-1">Nueva contraseña</label>
+					<label for="settings-password" class={ settingsLabelClass }>Nueva contraseña</label>
 					<input id="settings-password" type="password" name="password" autocomplete="new-password"
-						minlength="8" placeholder="Mínimo 8 caracteres" required
-						class="w-full px-4 py-3 rounded-xl bg-white border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none text-gray-800"/>
+						minlength="8" placeholder="Mínimo 8 caracteres" data-field="password" data-initial=""
+						class={ settingsInputClass }/>
 				</div>
 				<div class="flex flex-col md:col-span-2">
-					<label for="settings-password-confirm" class="text-sm font-medium text-gray-700 mb-1">Repite la nueva contraseña</label>
+					<label for="settings-password-confirm" class={ settingsLabelClass }>Repite la nueva contraseña</label>
 					<input id="settings-password-confirm" type="password" name="password_confirm" autocomplete="new-password"
-						minlength="8" placeholder="Repite la contraseña" required
-						class="w-full px-4 py-3 rounded-xl bg-white border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none text-gray-800"/>
+						minlength="8" placeholder="Repite la contraseña" data-field="password_confirm" data-initial=""
+						class={ settingsInputClass }/>
 				</div>
-				<div class="flex flex-col md:col-span-2">
-					<label for="settings-password-code" class="text-sm font-medium text-gray-700 mb-1">Código de verificación</label>
-					<input id="settings-password-code" type="text" name="code" inputmode="numeric" maxlength="6"
-						placeholder="6 dígitos" autocomplete="one-time-code"
-						class="w-full px-4 py-3 rounded-xl bg-white border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none text-gray-800"/>
-				</div>
-				<div class="md:col-span-2 flex flex-wrap gap-3 justify-end">
+
+				<div class="md:col-span-2 flex justify-end">
 					<button type="button"
-						hx-post="/settings/code/password" hx-target="#settings-password-msg" hx-swap="innerHTML"
-						class="px-5 py-2 rounded-full border border-red-600 text-red-600 font-medium hover:bg-red-50 transition cursor-pointer">
-						Enviar código
+						hx-post="/settings/code/password" hx-target="#settings-password-status" hx-swap="innerHTML"
+						@click="modal = true" :disabled="!dirty"
+						class={ settingsPrimaryBtn }>
+						Guardar
 					</button>
-					<button type="submit"
-						class="px-5 py-2 rounded-full bg-gradient-to-r from-red-500 to-red-700 text-white font-semibold shadow hover:scale-[1.01] transform transition duration-200 cursor-pointer">
-						Cambiar contraseña
-					</button>
+				</div>
+
+				<div x-show="modal" x-cloak @click.self="modal = false"
+					class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+					<div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
+						<h3 class="text-lg font-semibold text-gray-800">Confirmar cambio</h3>
+						<p class="text-sm text-gray-500 mt-1">Enviamos un código de 6 dígitos a tu correo. Escríbelo para guardar los cambios.</p>
+						<div id="settings-password-status" aria-live="polite" class="mt-3 text-sm"></div>
+						<div class="flex flex-col mt-3">
+							<label for="settings-password-code" class={ settingsLabelClass }>Código de verificación</label>
+							<input id="settings-password-code" type="text" name="code" inputmode="numeric" pattern="[0-9]{6}"
+								maxlength="6" placeholder="6 dígitos" autocomplete="one-time-code" required class={ settingsInputClass }/>
+						</div>
+						<div class="mt-4 flex justify-end gap-3">
+							<button type="button" @click="modal = false" class={ settingsSecondaryBtn }>Cancelar</button>
+							<button type="button"
+								hx-post="/settings/password" hx-include="closest form"
+								hx-target="#settings-password-status" hx-swap="innerHTML"
+								class={ settingsPrimaryBtn }>
+								Confirmar y guardar
+							</button>
+						</div>
+					</div>
 				</div>
 			</form>
-			<div id="settings-password-msg" aria-live="polite" class="mt-3 text-sm"></div>
 		</section>
 
 		if user.Role != "admin" {
@@ -116,11 +144,13 @@ templ Settings(user *models.User, schools []*models.School, notice string) {
 					Actual: <span class="font-medium text-gray-700">{ user.SchoolNames() }</span>
 				</p>
 
-				<form hx-post="/settings/school" hx-target="#settings-school-msg" hx-swap="innerHTML" class="space-y-4">
+				<form x-data={ settingsFormAttrs } @input="check()" @change="check()" @keydown.enter.prevent="null"
+					class="space-y-4">
 					if user.Role == "student" {
 						<div class="flex flex-col">
-							<label for="settings-school" class="text-sm font-medium text-gray-700 mb-1">Nuevo colegio</label>
+							<label for="settings-school" class={ settingsLabelClass }>Nuevo colegio</label>
 							<select id="settings-school" name="school_id" required
+								data-field="school_id" data-initial={ settingsInitialSchoolID(user) }
 								class="select select-bordered w-full bg-white text-gray-800 border-gray-200 focus:border-red-500">
 								for _, school := range schools {
 									<option value={ strconv.Itoa(school.ID) } selected?={ user.HasSchool(school.ID) }>{ school.Name }</option>
@@ -129,7 +159,7 @@ templ Settings(user *models.User, schools []*models.School, notice string) {
 						</div>
 					} else {
 						<div class="flex flex-col">
-							<span class="text-sm font-medium text-gray-700 mb-1">Colegios (puedes elegir varios)</span>
+							<span class={ settingsLabelClass }>Colegios (puedes elegir varios)</span>
 							<div class="rounded-xl border border-gray-200 p-3 max-h-48 overflow-y-auto space-y-2">
 								if len(schools) == 0 {
 									<span class="text-sm text-gray-400 italic">Sin colegios disponibles</span>
@@ -138,6 +168,8 @@ templ Settings(user *models.User, schools []*models.School, notice string) {
 									<label class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
 										<input type="checkbox" name="school_ids" value={ strconv.Itoa(school.ID) }
 											checked?={ user.HasSchool(school.ID) }
+											data-field={ "school_" + strconv.Itoa(school.ID) }
+											data-initial={ settingsBool(user.HasSchool(school.ID)) }
 											class="checkbox checkbox-sm checkbox-error"/>
 										<span>{ school.Name }</span>
 									</label>
@@ -146,26 +178,38 @@ templ Settings(user *models.User, schools []*models.School, notice string) {
 						</div>
 					}
 
-					<div class="flex flex-col">
-						<label for="settings-school-code" class="text-sm font-medium text-gray-700 mb-1">Código de verificación</label>
-						<input id="settings-school-code" type="text" name="code" inputmode="numeric" maxlength="6"
-							placeholder="6 dígitos" autocomplete="one-time-code"
-							class="w-full px-4 py-3 rounded-xl bg-white border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none text-gray-800"/>
+					<div class="flex justify-end">
+						<button type="button"
+							hx-post="/settings/code/school" hx-target="#settings-school-status" hx-swap="innerHTML"
+							@click="modal = true" :disabled="!dirty"
+							class={ settingsPrimaryBtn }>
+							Guardar
+						</button>
 					</div>
 
-					<div class="flex flex-wrap gap-3 justify-end">
-						<button type="button"
-							hx-post="/settings/code/school" hx-target="#settings-school-msg" hx-swap="innerHTML"
-							class="px-5 py-2 rounded-full border border-red-600 text-red-600 font-medium hover:bg-red-50 transition cursor-pointer">
-							Enviar código
-						</button>
-						<button type="submit"
-							class="px-5 py-2 rounded-full bg-gradient-to-r from-red-500 to-red-700 text-white font-semibold shadow hover:scale-[1.01] transform transition duration-200 cursor-pointer">
-							Guardar colegio
-						</button>
+					<div x-show="modal" x-cloak @click.self="modal = false"
+						class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+						<div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
+							<h3 class="text-lg font-semibold text-gray-800">Confirmar cambio</h3>
+							<p class="text-sm text-gray-500 mt-1">Enviamos un código de 6 dígitos a tu correo. Escríbelo para guardar los cambios.</p>
+							<div id="settings-school-status" aria-live="polite" class="mt-3 text-sm"></div>
+							<div class="flex flex-col mt-3">
+								<label for="settings-school-code" class={ settingsLabelClass }>Código de verificación</label>
+								<input id="settings-school-code" type="text" name="code" inputmode="numeric" pattern="[0-9]{6}"
+									maxlength="6" placeholder="6 dígitos" autocomplete="one-time-code" required class={ settingsInputClass }/>
+							</div>
+							<div class="mt-4 flex justify-end gap-3">
+								<button type="button" @click="modal = false" class={ settingsSecondaryBtn }>Cancelar</button>
+								<button type="button"
+									hx-post="/settings/school" hx-include="closest form"
+									hx-target="#settings-school-status" hx-swap="innerHTML"
+									class={ settingsPrimaryBtn }>
+									Confirmar y guardar
+								</button>
+							</div>
+						</div>
 					</div>
 				</form>
-				<div id="settings-school-msg" aria-live="polite" class="mt-3 text-sm"></div>
 			</section>
 
 			<!-- Grade -->
@@ -175,11 +219,13 @@ templ Settings(user *models.User, schools []*models.School, notice string) {
 					Actual: <span class="font-medium text-gray-700">{ user.GradesLabel() }</span>
 				</p>
 
-				<form hx-post="/settings/grade" hx-target="#settings-grade-msg" hx-swap="innerHTML" class="space-y-4">
+				<form x-data={ settingsFormAttrs } @input="check()" @change="check()" @keydown.enter.prevent="null"
+					class="space-y-4">
 					if user.Role == "student" {
 						<div class="flex flex-col">
-							<label for="settings-grade" class="text-sm font-medium text-gray-700 mb-1">Nuevo grado</label>
+							<label for="settings-grade" class={ settingsLabelClass }>Nuevo grado</label>
 							<select id="settings-grade" name="grade" required
+								data-field="grade" data-initial={ settingsInitialGrade(user) }
 								class="select select-bordered w-full bg-white text-gray-800 border-gray-200 focus:border-red-500">
 								for _, grade := range sqlite.Grades {
 									<option value={ grade } selected?={ user.HasGrade(grade) }>{ models.GradeLabel(grade) }</option>
@@ -188,12 +234,14 @@ templ Settings(user *models.User, schools []*models.School, notice string) {
 						</div>
 					} else {
 						<div class="flex flex-col">
-							<span class="text-sm font-medium text-gray-700 mb-1">Grados (puedes elegir varios)</span>
+							<span class={ settingsLabelClass }>Grados (puedes elegir varios)</span>
 							<div class="rounded-xl border border-gray-200 p-3 max-h-48 overflow-y-auto grid grid-cols-2 gap-2">
 								for _, grade := range sqlite.Grades {
 									<label class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
 										<input type="checkbox" name="grades" value={ grade }
 											checked?={ user.HasGrade(grade) }
+											data-field={ grade }
+											data-initial={ settingsBool(user.HasGrade(grade)) }
 											class="checkbox checkbox-sm checkbox-error"/>
 										<span>{ models.GradeLabel(grade) }</span>
 									</label>
@@ -202,26 +250,38 @@ templ Settings(user *models.User, schools []*models.School, notice string) {
 						</div>
 					}
 
-					<div class="flex flex-col">
-						<label for="settings-grade-code" class="text-sm font-medium text-gray-700 mb-1">Código de verificación</label>
-						<input id="settings-grade-code" type="text" name="code" inputmode="numeric" maxlength="6"
-							placeholder="6 dígitos" autocomplete="one-time-code"
-							class="w-full px-4 py-3 rounded-xl bg-white border border-gray-200 focus:ring-2 focus:ring-red-500 focus:outline-none text-gray-800"/>
+					<div class="flex justify-end">
+						<button type="button"
+							hx-post="/settings/code/grade" hx-target="#settings-grade-status" hx-swap="innerHTML"
+							@click="modal = true" :disabled="!dirty"
+							class={ settingsPrimaryBtn }>
+							Guardar
+						</button>
 					</div>
 
-					<div class="flex flex-wrap gap-3 justify-end">
-						<button type="button"
-							hx-post="/settings/code/grade" hx-target="#settings-grade-msg" hx-swap="innerHTML"
-							class="px-5 py-2 rounded-full border border-red-600 text-red-600 font-medium hover:bg-red-50 transition cursor-pointer">
-							Enviar código
-						</button>
-						<button type="submit"
-							class="px-5 py-2 rounded-full bg-gradient-to-r from-red-500 to-red-700 text-white font-semibold shadow hover:scale-[1.01] transform transition duration-200 cursor-pointer">
-							Guardar grado
-						</button>
+					<div x-show="modal" x-cloak @click.self="modal = false"
+						class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+						<div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
+							<h3 class="text-lg font-semibold text-gray-800">Confirmar cambio</h3>
+							<p class="text-sm text-gray-500 mt-1">Enviamos un código de 6 dígitos a tu correo. Escríbelo para guardar los cambios.</p>
+							<div id="settings-grade-status" aria-live="polite" class="mt-3 text-sm"></div>
+							<div class="flex flex-col mt-3">
+								<label for="settings-grade-code" class={ settingsLabelClass }>Código de verificación</label>
+								<input id="settings-grade-code" type="text" name="code" inputmode="numeric" pattern="[0-9]{6}"
+									maxlength="6" placeholder="6 dígitos" autocomplete="one-time-code" required class={ settingsInputClass }/>
+							</div>
+							<div class="mt-4 flex justify-end gap-3">
+								<button type="button" @click="modal = false" class={ settingsSecondaryBtn }>Cancelar</button>
+								<button type="button"
+									hx-post="/settings/grade" hx-include="closest form"
+									hx-target="#settings-grade-status" hx-swap="innerHTML"
+									class={ settingsPrimaryBtn }>
+									Confirmar y guardar
+								</button>
+							</div>
+						</div>
 					</div>
 				</form>
-				<div id="settings-grade-msg" aria-live="polite" class="mt-3 text-sm"></div>
 			</section>
 		}
 	</div>

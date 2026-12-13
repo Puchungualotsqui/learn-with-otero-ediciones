@@ -61,7 +61,7 @@ async function registerAndVerify(page, request, options = {}) {
     await page.locator('#register-grade').selectOption(grade);
   }
 
-  await page.getByRole('button', { name: 'Crear cuenta y enviar código' }).click();
+  await page.getByRole('button', { name: 'Crear cuenta' }).click();
   await expect(page).toHaveURL(/\/verify\?email=/);
 
   // The code was just sent, so the resend button must respect the cooldown.
