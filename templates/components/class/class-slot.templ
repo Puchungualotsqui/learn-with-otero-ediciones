@@ -2,22 +2,35 @@ package class
 
 import (
 	"strconv"
+
 	"frontend/database/models"
 )
 
 templ ClassSlot(item *models.Class, professor bool, hasResources bool) {
+	{{
+		buttonCount := 2
+		if hasResources {
+			buttonCount++
+		}
+		if professor {
+			buttonCount += 2
+		}
+		fillers := (3 - (buttonCount % 3)) % 3
+	}}
 	<div class="bg-white border border-gray-200 shadow hover:shadow-md transition rounded-lg flex flex-col">
 		<div class="p-5 flex-1">
-			<h2 class="text-lg font-semibold text-gray-900">{ item.Name }</h2>
-			<p class="text-gray-600 text-sm mt-1">{ item.Description }</p>
+			<h2 class="text-lg font-semibold text-gray-900">{ item.DisplayName(professor) }</h2>
+			if item.Description != "" {
+				<p class="text-gray-600 text-sm mt-1">{ item.Description }</p>
+			}
 		</div>
-		<div class="flex divide-x divide-gray-200 border-t border-gray-200 rounded-b-lg overflow-hidden">
+		<div class="grid grid-cols-3 gap-px bg-gray-200 border-t border-gray-200 rounded-b-lg overflow-hidden">
 			<!-- Asignaciones -->
 			<button
 				hx-get={"/" + strconv.Itoa(item.Id) + "/asignaciones"}
 				hx-target="#content"
 				hx-push-url="true"
-				class="flex-1 py-2 text-sm text-gray-700 hover:bg-gray-100 transition cursor-pointer">
+				class="bg-white py-2 px-1 text-sm text-gray-700 hover:bg-gray-100 transition cursor-pointer">
 				Asignaciones
 			</button>
 
@@ -27,7 +40,7 @@ templ ClassSlot(item *models.Class, professor bool, hasResources bool) {
 					hx-get={"/" + strconv.Itoa(item.Id) + "/recursos"}
 					hx-target="#content"
 					hx-push-url="true"
-					class="flex-1 py-2 text-sm text-gray-700 hover:bg-gray-100 transition cursor-pointer">
+					class="bg-white py-2 px-1 text-sm text-gray-700 hover:bg-gray-100 transition cursor-pointer">
 					Recursos
 				</button>
 			}
@@ -38,9 +51,20 @@ templ ClassSlot(item *models.Class, professor bool, hasResources bool) {
 					hx-get={"/" + strconv.Itoa(item.Id) + "/entregas"}
 					hx-target="#content"
 					hx-push-url="true"
-					class="flex-1 py-2 text-sm text-gray-700 hover:bg-gray-100 transition cursor-pointer">
+					class="bg-white py-2 px-1 text-sm text-gray-700 hover:bg-gray-100 transition cursor-pointer">
 					Entregas
 				</button>
+				<button
+					hx-get={"/" + strconv.Itoa(item.Id) + "/estudiantes"}
+					hx-target="#content"
+					hx-push-url="true"
+					class="bg-white py-2 px-1 text-sm text-gray-700 hover:bg-gray-100 transition cursor-pointer">
+					Estudiantes
+				</button>
+			}
+
+			for i := 0; i < fillers; i++ {
+				<div class="bg-white"></div>
 			}
 		</div>
 	</div>

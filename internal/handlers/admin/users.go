@@ -104,7 +104,7 @@ func HandleAdminUserModifyUpdate(store *sqlite.Store, w http.ResponseWriter, r *
 		case errors.Is(err, sqlite.ErrProfileInvalid):
 			message = "Perfil inválido: un estudiante necesita exactamente un colegio y un grado; un profesor, al menos uno de cada uno."
 		}
-		adminMessage.AdminMessage("⚠️ No se pudo actualizar", message, "", "").Render(r.Context(), w)
+		adminMessage.AdminMessage("No se pudo actualizar", message, "", "").Render(r.Context(), w)
 		return
 	}
 
@@ -141,7 +141,7 @@ func HandleAdminUserModifyUpdate(store *sqlite.Store, w http.ResponseWriter, r *
 	)
 
 	adminMessage.AdminMessage(
-		"✅ Usuario actualizado",
+		"Usuario actualizado",
 		fmt.Sprintf("El usuario %s fue actualizado.", username),
 		"",
 		"",

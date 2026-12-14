@@ -265,20 +265,79 @@ func AdminClassModifyForm(class *models.Class, users []*models.ClassUser, subjec
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, ">6° de Secundaria</option></optgroup></select></div><!-- Usuarios asignados --><div class=\"md:col-span-2 flex flex-col space-y-2 mt-2\"><label class=\"text-sm font-medium text-gray-700\">Usuarios asignados</label><div class=\"border border-gray-300 rounded-lg bg-white p-3 max-h-52 overflow-y-auto\"><template x-for=\"u in userList()\" :key=\"u.username\"><div class=\"flex justify-between items-center border-b border-gray-100 py-2 text-sm\"><div class=\"flex flex-col\"><a :href=\"`/admin/user/modify?username=${encodeURIComponent(u.username)}`\" class=\"text-black font-medium hover:text-red-600 hover:underline transition-colors\" x-text=\"u.username\"></a> <span class=\"text-gray-500 text-xs italic\" x-text=\"'Rol: ' + (u.role || 'Desconocido')\"></span></div><button type=\"button\" class=\"btn btn-xs\" :class=\"toDelete[u.username] ? 'bg-yellow-400 text-black' : 'bg-red-600 text-white hover:bg-red-700'\" x-text=\"toDelete[u.username] ? 'Restaurar' : 'Eliminar'\" @click=\"toDelete[u.username] ? restore(u.username) : markForDeletion(u.username)\"></button></div></template><template x-if=\"userList().length === 0\"><p class=\"text-gray-400 italic text-center py-2\">Sin usuarios</p></template></div><div class=\"flex items-center gap-3 pt-2\"><input type=\"text\" x-ref=\"newUsername\" class=\"input input-bordered bg-white border-gray-300 text-black text-sm w-44 focus:border-red-600 focus:ring-0 placeholder-gray-400\" placeholder=\"Nombre de usuario\"> <button type=\"button\" class=\"btn btn-sm bg-red-600 hover:bg-red-700 text-white text-sm\" @click=\"addUser($refs.newUsername.value)\">Agregar</button></div></div><!-- Actions --><div class=\"md:col-span-2 flex justify-between items-center mt-6 gap-3 flex-wrap\"><button type=\"button\" class=\"btn bg-red-700 hover:bg-red-800 text-white text-sm px-6 border-none\" hx-post=\"/admin/class/modify/delete\" hx-vals=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, ">6° de Secundaria</option></optgroup></select></div><!-- Código de clase -->")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = ClassCodeBox(class.Id, class.Code).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "<!-- Usuarios asignados --><div class=\"md:col-span-2 flex flex-col space-y-2 mt-2\"><label class=\"text-sm font-medium text-gray-700\">Usuarios asignados</label><div class=\"border border-gray-300 rounded-lg bg-white p-3 max-h-52 overflow-y-auto\"><template x-for=\"u in userList()\" :key=\"u.username\"><div class=\"flex justify-between items-center border-b border-gray-100 py-2 text-sm\"><div class=\"flex flex-col\"><a :href=\"`/admin/user/modify?username=${encodeURIComponent(u.username)}`\" class=\"text-black font-medium hover:text-red-600 hover:underline transition-colors\" x-text=\"u.username\"></a> <span class=\"text-gray-500 text-xs italic\" x-text=\"'Rol: ' + (u.role || 'Desconocido')\"></span></div><button type=\"button\" class=\"btn btn-xs\" :class=\"toDelete[u.username] ? 'bg-yellow-400 text-black' : 'bg-red-600 text-white hover:bg-red-700'\" x-text=\"toDelete[u.username] ? 'Restaurar' : 'Eliminar'\" @click=\"toDelete[u.username] ? restore(u.username) : markForDeletion(u.username)\"></button></div></template><template x-if=\"userList().length === 0\"><p class=\"text-gray-400 italic text-center py-2\">Sin usuarios</p></template></div><div class=\"flex items-center gap-3 pt-2\"><input type=\"text\" x-ref=\"newUsername\" class=\"input input-bordered bg-white border-gray-300 text-black text-sm w-44 focus:border-red-600 focus:ring-0 placeholder-gray-400\" placeholder=\"Nombre de usuario\"> <button type=\"button\" class=\"btn btn-sm bg-red-600 hover:bg-red-700 text-white text-sm\" @click=\"addUser($refs.newUsername.value)\">Agregar</button></div></div><!-- Actions --><div class=\"md:col-span-2 flex justify-between items-center mt-6 gap-3 flex-wrap\"><button type=\"button\" class=\"btn bg-red-700 hover:bg-red-800 text-white text-sm px-6 border-none\" hx-post=\"/admin/class/modify/delete\" hx-vals=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var9 string
 		templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf(`{"class_id":"%d"}`, class.Id)).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/admin/adminClassModifyForm/adminClassModifyForm.templ`, Line: 147, Col: 57}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/admin/adminClassModifyForm/adminClassModifyForm.templ`, Line: 149, Col: 57}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var9)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "\" hx-prompt=\"Ingrese la contraseña de administrador para confirmar la eliminación\" hx-confirm=\"¿Seguro que deseas eliminar esta clase? Esta acción no se puede deshacer.\">Eliminar clase</button> <button type=\"submit\" class=\"btn bg-red-600 hover:bg-red-700 text-white text-sm px-8\">Guardar Cambios</button></div></form><div id=\"class-edit-feedback\" class=\"text-sm text-gray-700\"></div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "\" hx-prompt=\"Ingrese la contraseña de administrador para confirmar la eliminación\" hx-confirm=\"¿Seguro que deseas eliminar esta clase? Esta acción no se puede deshacer.\">Eliminar clase</button> <button type=\"submit\" class=\"btn bg-red-600 hover:bg-red-700 text-white text-sm px-8\">Guardar Cambios</button></div></form><div id=\"class-edit-feedback\" class=\"text-sm text-gray-700\"></div></div>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
+func ClassCodeBox(classID int, code string) templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "<div id=\"admin-class-code-box\" class=\"md:col-span-2 flex flex-col gap-2 rounded-lg border border-gray-200 bg-gray-50 p-4\"><span class=\"text-sm font-medium text-gray-700\">Código de clase</span><div class=\"flex flex-wrap items-center gap-3\"><span class=\"font-mono text-lg font-bold tracking-widest text-gray-900 bg-white border border-gray-200 rounded-lg px-3 py-2\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var11 string
+		templ_7745c5c3_Var11, templ_7745c5c3_Err = templ.JoinStringErrs(code)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/admin/adminClassModifyForm/adminClassModifyForm.templ`, Line: 174, Col: 134}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var11))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "</span> <button type=\"button\" class=\"btn bg-gray-200 hover:bg-gray-300 text-gray-800 text-sm\" hx-post=\"/admin/class/modify/refresh-code\" hx-vals=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var12 string
+		templ_7745c5c3_Var12, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf(`{"class_id":"%d"}`, classID)).Resolve(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/admin/adminClassModifyForm/adminClassModifyForm.templ`, Line: 179, Col: 55}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var12)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "\" hx-target=\"#admin-class-code-box\" hx-swap=\"outerHTML\" hx-confirm=\"¿Generar un código nuevo? El código anterior dejará de funcionar.\">Refrescar código</button></div><p class=\"text-xs text-gray-500\">El código no expira; puedes regenerarlo cuando quieras.</p></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

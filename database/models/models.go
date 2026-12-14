@@ -82,6 +82,15 @@ func (u *ClassUser) FullName() string {
 	return JoinFullName(u.FirstName, u.SecondName, u.FirstLastName, u.SecondLastName)
 }
 
+// DisplayName returns the full name, falling back to the username when the
+// account has no name parts stored.
+func (u *ClassUser) DisplayName() string {
+	if name := u.FullName(); name != "" {
+		return name
+	}
+	return u.Username
+}
+
 // JoinFullName concatenates non-empty name parts with single spaces.
 func JoinFullName(firstName, secondName, firstLastName, secondLastName string) string {
 	parts := make([]string, 0, 4)
@@ -137,10 +146,23 @@ type Subject struct {
 type Class struct {
 	Id          int      `json:"id"`
 	Name        string   `json:"name"`
+	StudentName string   `json:"student_name"`
 	Description string   `json:"description"`
 	Grade       string   `json:"grade"`
 	Subject     string   `json:"subject"`
+	SchoolID    int      `json:"school_id"`
+	Paralelo    string   `json:"paralelo"`
+	Code        string   `json:"code"`
 	Users       []string `json:"users"` // Hydrated
+}
+
+// DisplayName returns the class name appropriate for the viewer. Students see
+// the generated name without the school prefix.
+func (c *Class) DisplayName(professor bool) string {
+	if professor || c.StudentName == "" {
+		return c.Name
+	}
+	return c.StudentName
 }
 
 type Assignment struct {

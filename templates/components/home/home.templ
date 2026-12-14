@@ -6,15 +6,39 @@ import (
 )
 
 templ Home(slotsInfo []*models.Class, professor bool, hasResources map[int]bool) {
-	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-		if len(slotsInfo) == 0 {
-			<div class="col-span-full bg-white border border-gray-200 rounded-lg shadow-sm p-10 text-center">
-				<p class="text-gray-500">No tienes clases asignadas todavía.</p>
-			</div>
-		} else {
-			for _, item := range slotsInfo {
-				@class.ClassSlot(item, professor, hasResources[item.Id])
+	<div class="space-y-4">
+		<div class="flex justify-end">
+			if professor {
+				<button
+					type="button"
+					hx-get="/classes/create/modal"
+					hx-target="#modal-root"
+					hx-swap="innerHTML"
+					class="px-4 py-2 rounded-md text-sm font-semibold bg-red-600 hover:bg-red-700 text-white transition cursor-pointer"
+				>Crear clase</button>
+			} else {
+				<button
+					type="button"
+					hx-get="/classes/join/modal"
+					hx-target="#modal-root"
+					hx-swap="innerHTML"
+					class="px-4 py-2 rounded-md text-sm font-semibold bg-red-600 hover:bg-red-700 text-white transition cursor-pointer"
+				>Unirse a una clase</button>
 			}
-		}
+		</div>
+
+		<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+			if len(slotsInfo) == 0 {
+				<div class="col-span-full bg-white border border-gray-200 rounded-lg shadow-sm p-10 text-center">
+					<p class="text-gray-500">No tienes clases asignadas todavía.</p>
+				</div>
+			} else {
+				for _, item := range slotsInfo {
+					@class.ClassSlot(item, professor, hasResources[item.Id])
+				}
+			}
+		</div>
+
+		<div id="modal-root"></div>
 	</div>
 }

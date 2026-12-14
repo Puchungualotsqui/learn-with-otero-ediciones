@@ -1,0 +1,96 @@
+package classStudents
+
+import (
+	"strconv"
+
+	"frontend/database/models"
+)
+
+templ ClassStudentsPage(classID int, className string, code string, students []*models.ClassUser) {
+	<div class="max-w-3xl mx-auto py-6 px-2 space-y-6">
+		<div class="flex items-center justify-between gap-4">
+			<div>
+				<h1 class="text-2xl font-semibold text-gray-800">Gestionar estudiantes</h1>
+				<p class="text-sm text-gray-500 mt-1">{ className }</p>
+			</div>
+			<button
+				type="button"
+				hx-get="/"
+				hx-target="#content"
+				hx-push-url="true"
+				class="px-4 py-2 rounded-full border border-gray-300 text-gray-600 font-medium hover:bg-gray-50 transition cursor-pointer"
+			>Volver al inicio</button>
+		</div>
+
+		@ClassStudentsPanel(classID, className, code, students)
+	</div>
+}
+
+templ ClassStudentsPanel(classID int, className string, code string, students []*models.ClassUser) {
+	<div id="class-students-panel" x-data="{ copied: false }" class="space-y-6">
+		<section class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 space-y-4">
+			<div>
+				<h2 class="text-lg font-semibold text-gray-800">Código de la clase</h2>
+				<p class="text-sm text-gray-500 mt-1">Comparte este código con los estudiantes de tu colegio y grado. No expira; puedes regenerarlo cuando quieras.</p>
+			</div>
+			<div class="flex flex-wrap items-center gap-3">
+				<span
+					x-ref="code"
+					class="text-2xl font-mono font-bold tracking-widest text-gray-900 bg-gray-100 border border-gray-200 rounded-lg px-4 py-2"
+				>{ code }</span>
+				<button
+					type="button"
+					@click="navigator.clipboard.writeText($refs.code.textContent.trim()).then(() => { copied = true; setTimeout(() => copied = false, 2000) }).catch(() => {})"
+					class="btn bg-red-600 hover:bg-red-700 text-white text-sm"
+				>
+					<span x-text="copied ? 'Copiado' : 'Copiar'">Copiar</span>
+				</button>
+				<button
+					type="button"
+					hx-post={ "/" + strconv.Itoa(classID) + "/estudiantes/refresh-code" }
+					hx-target="#class-students-panel"
+					hx-swap="outerHTML"
+					hx-confirm="¿Generar un código nuevo? El código anterior dejará de funcionar."
+					class="btn bg-gray-200 hover:bg-gray-300 text-gray-800 text-sm"
+				>Refrescar código</button>
+			</div>
+		</section>
+
+		<section class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 space-y-4">
+			<div class="flex items-center justify-between">
+				<h2 class="text-lg font-semibold text-gray-800">Estudiantes</h2>
+				if len(students) == 1 {
+					<span class="text-sm text-gray-500">1 estudiante</span>
+				} else {
+					<span class="text-sm text-gray-500">{ strconv.Itoa(len(students)) } estudiantes</span>
+				}
+			</div>
+			if len(students) == 0 {
+				<p class="text-sm text-gray-400 italic">No hay estudiantes en esta clase todavía.</p>
+			} else {
+				<ul class="divide-y divide-gray-100">
+					for _, student := range students {
+						<li class="flex items-center justify-between gap-4 py-3">
+							<div class="flex flex-col min-w-0">
+								<span class="text-sm font-medium text-gray-900 truncate">{ student.DisplayName() }</span>
+								<span class="text-xs text-gray-400 truncate">{ student.Username }</span>
+							</div>
+							<form
+								hx-post={ "/" + strconv.Itoa(classID) + "/estudiantes/kick" }
+								hx-target="#class-students-panel"
+								hx-swap="outerHTML"
+								hx-confirm="¿Expulsar a este estudiante de la clase?"
+							>
+								<input type="hidden" name="username" value={ student.Username }/>
+								<button
+									type="submit"
+									class="px-3 py-1 rounded-md text-sm font-medium text-red-600 border border-red-600 hover:bg-red-50 transition cursor-pointer"
+								>Expulsar</button>
+							</form>
+						</li>
+					}
+				</ul>
+			}
+		</section>
+	</div>
+}

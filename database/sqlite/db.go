@@ -253,9 +253,13 @@ func (s *Store) Migrate() error {
 		`CREATE TABLE IF NOT EXISTS classes (
 			id INTEGER PRIMARY KEY,
 			name TEXT NOT NULL,
+			student_name TEXT NOT NULL DEFAULT '',
 			description TEXT NOT NULL DEFAULT '',
 			grade TEXT NOT NULL,
 			subject TEXT NOT NULL,
+			school_id INTEGER NOT NULL DEFAULT 0,
+			paralelo TEXT NOT NULL DEFAULT '',
+			code TEXT NOT NULL DEFAULT '',
 			FOREIGN KEY (subject) REFERENCES subjects(name)
 		);`,
 
@@ -371,6 +375,22 @@ func (s *Store) Migrate() error {
 		return fmt.Errorf("create visible assets index: %w", err)
 	}
 
+	if err := s.ensureClassColumns(); err != nil {
+		return err
+	}
+
+	if err := s.backfillClassData(); err != nil {
+		return err
+	}
+
+	if _, err := s.DB.Exec(`
+		CREATE UNIQUE INDEX IF NOT EXISTS idx_classes_code_unique
+		ON classes(code)
+		WHERE code <> ''
+	`); err != nil {
+		return fmt.Errorf("create unique class code index: %w", err)
+	}
+
 	if err := s.ensureUserColumns(); err != nil {
 		return err
 	}
@@ -434,6 +454,68 @@ func (s *Store) ensureColumn(table, column, definition string) error {
 // support. SQLite has no ADD COLUMN IF NOT EXISTS, so inspect the schema first.
 func (s *Store) ensureAssetHiddenColumn() error {
 	return s.ensureColumn("assets", "hidden", "INTEGER NOT NULL DEFAULT 0")
+}
+
+func (s *Store) ensureClassColumns() error {
+	columns := []struct {
+		name       string
+		definition string
+	}{
+		{"student_name", "TEXT NOT NULL DEFAULT ''"},
+		{"school_id", "INTEGER NOT NULL DEFAULT 0"},
+		{"paralelo", "TEXT NOT NULL DEFAULT ''"},
+		{"code", "TEXT NOT NULL DEFAULT ''"},
+	}
+	for _, column := range columns {
+		if err := s.ensureColumn("classes", column.name, column.definition); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// backfillClassData upgrades classes created before school/paralelo/code support.
+// Existing classes keep their name for both roles and receive a fresh code.
+func (s *Store) backfillClassData() error {
+	if _, err := s.DB.Exec(`
+		UPDATE classes
+		SET student_name = name
+		WHERE student_name = ''
+	`); err != nil {
+		return fmt.Errorf("backfill class student names: %w", err)
+	}
+
+	rows, err := s.DB.Query(`SELECT id FROM classes WHERE code = ''`)
+	if err != nil {
+		return fmt.Errorf("find classes without code: %w", err)
+	}
+	var ids []int
+	for rows.Next() {
+		var id int
+		if err := rows.Scan(&id); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("scan class without code: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return fmt.Errorf("iterate classes without code: %w", err)
+	}
+	if err := rows.Close(); err != nil {
+		return fmt.Errorf("close classes without code: %w", err)
+	}
+
+	for _, id := range ids {
+		code, err := generateUniqueClassCode(s.DB)
+		if err != nil {
+			return fmt.Errorf("generate class code for %d: %w", id, err)
+		}
+		if _, err := s.DB.Exec(`UPDATE classes SET code = ? WHERE id = ?`, code, id); err != nil {
+			return fmt.Errorf("backfill class code for %d: %w", id, err)
+		}
+	}
+	return nil
 }
 
 func (s *Store) ensureUserColumns() error {

@@ -95,6 +95,8 @@ templ AdminClassModifyForm(class *models.Class, users []*models.ClassUser, subje
 					</optgroup>
 				</select>
 			</div>
+			<!-- Código de clase -->
+			@ClassCodeBox(class.Id, class.Code)
 			<!-- Usuarios asignados -->
 			<div class="md:col-span-2 flex flex-col space-y-2 mt-2">
 				<label class="text-sm font-medium text-gray-700">Usuarios asignados</label>
@@ -159,5 +161,27 @@ templ AdminClassModifyForm(class *models.Class, users []*models.ClassUser, subje
 			</div>
 		</form>
 		<div id="class-edit-feedback" class="text-sm text-gray-700"></div>
+	</div>
+}
+
+templ ClassCodeBox(classID int, code string) {
+	<div
+		id="admin-class-code-box"
+		class="md:col-span-2 flex flex-col gap-2 rounded-lg border border-gray-200 bg-gray-50 p-4"
+	>
+		<span class="text-sm font-medium text-gray-700">Código de clase</span>
+		<div class="flex flex-wrap items-center gap-3">
+			<span class="font-mono text-lg font-bold tracking-widest text-gray-900 bg-white border border-gray-200 rounded-lg px-3 py-2">{ code }</span>
+			<button
+				type="button"
+				class="btn bg-gray-200 hover:bg-gray-300 text-gray-800 text-sm"
+				hx-post="/admin/class/modify/refresh-code"
+				hx-vals={ fmt.Sprintf(`{"class_id":"%d"}`, classID) }
+				hx-target="#admin-class-code-box"
+				hx-swap="outerHTML"
+				hx-confirm="¿Generar un código nuevo? El código anterior dejará de funcionar."
+			>Refrescar código</button>
+		</div>
+		<p class="text-xs text-gray-500">El código no expira; puedes regenerarlo cuando quieras.</p>
 	</div>
 }

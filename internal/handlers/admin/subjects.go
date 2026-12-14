@@ -97,7 +97,7 @@ func HandleAdminSubjectManagerUpdate(store *sqlite.Store, w http.ResponseWriter,
 		names[i] = s.Name
 	}
 
-	adminMessage.AdminMessage("✅ Materias actualizadas", "La materia fue actualizada", "", "").Render(r.Context(), w)
+	adminMessage.AdminMessage("Materias actualizadas", "La materia fue actualizada", "", "").Render(r.Context(), w)
 	adminSubjectManager.AdminSubjectManager(names, swap.OOB).Render(r.Context(), w)
 }
 

@@ -51,7 +51,7 @@ templ SubmissionDetail(s *models.Submission, classId, assignmentId string, canGr
 									for _, c := range s.Content {
 										<li class="flex items-center justify-between bg-gray-50 border border-gray-200 px-3 py-2 rounded hover:bg-gray-100">
 											<a href={ helper.SafeURL(c) } target="_blank" rel="noopener noreferrer" class="truncate text-red-600 hover:underline flex-1">
-												📎 { strings.Split(c, "/")[len(strings.Split(c, "/"))-1] }
+												{ strings.Split(c, "/")[len(strings.Split(c, "/"))-1] }
 											</a>
 										</li>
 									}

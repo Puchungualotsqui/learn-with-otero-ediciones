@@ -9314,3 +9314,45 @@
     }
   }
 }
+
+@layer theme {
+  :root, :host {
+    --tracking-widest: 0.1em;
+  }
+}
+@layer utilities {
+  .divide-gray-100 > :not(:last-child) {
+    border-color: var(--color-gray-100);
+  }
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+  .gap-px {
+    gap: 1px;
+  }
+  .grid-cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .items-start {
+    align-items: flex-start;
+  }
+  .leading-none {
+    --tw-leading: 1;
+    line-height: 1;
+  }
+  .min-w-0 {
+    min-width: 0px;
+  }
+  .px-1 {
+    padding-inline: var(--spacing);
+  }
+  .tracking-widest {
+    --tw-tracking: var(--tracking-widest);
+    letter-spacing: var(--tracking-widest);
+  }
+  @media (hover: hover) {
+    .hover\:bg-gray-300:hover {
+      background-color: var(--color-gray-300);
+    }
+  }
+}

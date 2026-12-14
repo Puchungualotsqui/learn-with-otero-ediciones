@@ -113,7 +113,7 @@ func HandleCalendarStudentDefault(store *sqlite.Store, w http.ResponseWriter, r 
 			bundles = append(bundles, AssignmentBundle{
 				Assignment: a,
 				ClassID:    strconv.Itoa(classID),
-				ClassName:  classModel.Name,
+				ClassName:  classModel.DisplayName(professor),
 				Grade:      gradeValue,
 			})
 		}

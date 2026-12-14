@@ -1,0 +1,160 @@
+package classCreateModal
+
+import (
+	"strconv"
+
+	"frontend/database/models"
+)
+
+templ ClassCreateModal(
+	schools []*models.School,
+	subjects []string,
+	grades []string,
+	errorMessage string,
+	selectedSchoolID int,
+	selectedSubject string,
+	selectedGrade string,
+	paralelo string,
+) {
+	<div
+		x-data="{ open: true }"
+		x-show="open"
+		x-cloak
+		@keydown.escape.window="open = false"
+		@click.self="open = false"
+		class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
+	>
+		<div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4">
+			<div class="flex items-start justify-between gap-4">
+				<div>
+					<h2 class="text-lg font-semibold text-gray-900">Crear clase</h2>
+					<p class="text-sm text-gray-500 mt-1">Completa los datos para crear la clase.</p>
+				</div>
+				<button
+					type="button"
+					@click="open = false"
+					aria-label="Cerrar"
+					class="text-gray-400 hover:text-gray-700 text-xl leading-none cursor-pointer"
+				>×</button>
+			</div>
+
+			if errorMessage != "" {
+				<div class="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+					{ errorMessage }
+				</div>
+			}
+
+			<form
+				hx-post="/classes/create"
+				hx-target="#modal-root"
+				hx-swap="innerHTML"
+				class="space-y-4"
+			>
+				<div class="flex flex-col">
+					<label for="create-class-school" class="text-sm font-medium text-gray-700 mb-1">Colegio</label>
+					<select
+						id="create-class-school"
+						name="school_id"
+						required
+						class="select select-bordered w-full bg-white border-gray-300 text-gray-800 focus:border-red-400 focus:ring-1 focus:ring-red-400 text-sm"
+					>
+						<option value="" disabled selected?={ selectedSchoolID == 0 }>Seleccionar colegio...</option>
+						for _, school := range schools {
+							<option value={ strconv.Itoa(school.ID) } selected?={ selectedSchoolID == school.ID }>{ school.Name }</option>
+						}
+					</select>
+				</div>
+
+				<div class="flex flex-col">
+					<label for="create-class-subject" class="text-sm font-medium text-gray-700 mb-1">Materia</label>
+					<select
+						id="create-class-subject"
+						name="subject"
+						required
+						class="select select-bordered w-full bg-white border-gray-300 text-gray-800 focus:border-red-400 focus:ring-1 focus:ring-red-400 text-sm"
+					>
+						<option value="" disabled selected?={ selectedSubject == "" }>Seleccionar materia...</option>
+						for _, subject := range subjects {
+							<option value={ subject } selected?={ selectedSubject == subject }>{ subject }</option>
+						}
+					</select>
+				</div>
+
+				<div class="flex flex-col">
+					<label for="create-class-grade" class="text-sm font-medium text-gray-700 mb-1">Grado</label>
+					<select
+						id="create-class-grade"
+						name="grade"
+						required
+						class="select select-bordered w-full bg-white border-gray-300 text-gray-800 focus:border-red-400 focus:ring-1 focus:ring-red-400 text-sm"
+					>
+						<option value="" disabled selected?={ selectedGrade == "" }>Seleccionar grado...</option>
+						for _, grade := range grades {
+							<option value={ grade } selected?={ selectedGrade == grade }>{ models.GradeLabel(grade) }</option>
+						}
+					</select>
+				</div>
+
+				<div class="flex flex-col">
+					<label for="create-class-paralelo" class="text-sm font-medium text-gray-700 mb-1">Paralelo (opcional)</label>
+					<input
+						id="create-class-paralelo"
+						type="text"
+						name="paralelo"
+						value={ paralelo }
+						maxlength="30"
+						placeholder="Ej: A"
+						class="input input-bordered w-full bg-white border-gray-300 text-gray-800 focus:border-red-400 focus:ring-1 focus:ring-red-400 text-sm"
+					/>
+				</div>
+
+				<div class="flex justify-end gap-3 pt-2">
+					<button
+						type="button"
+						@click="open = false"
+						class="btn bg-gray-200 hover:bg-gray-300 text-gray-800 text-sm"
+					>Cancelar</button>
+					<button
+						type="submit"
+						class="btn bg-red-600 hover:bg-red-700 text-white text-sm px-6"
+					>Crear</button>
+				</div>
+			</form>
+		</div>
+	</div>
+}
+
+templ ClassCodeModal(className string, code string) {
+	<div
+		x-data="{ copied: false }"
+		@keydown.escape.window="window.location.href='/'"
+		@click.self="window.location.href='/'"
+		class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
+	>
+		<div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4 text-center">
+			<h2 class="text-lg font-semibold text-gray-900">Clase creada</h2>
+			<p class="text-sm text-gray-600">{ className }</p>
+			<p class="text-sm text-gray-600">Comparte este código con tus estudiantes:</p>
+			<div class="flex items-center justify-center gap-3">
+				<span
+					x-ref="code"
+					class="text-2xl font-mono font-bold tracking-widest text-gray-900 bg-gray-100 border border-gray-200 rounded-lg px-4 py-2"
+				>{ code }</span>
+				<button
+					type="button"
+					@click="navigator.clipboard.writeText($refs.code.textContent.trim()).then(() => { copied = true; setTimeout(() => copied = false, 2000) }).catch(() => {})"
+					class="btn bg-red-600 hover:bg-red-700 text-white text-sm"
+				>
+					<span x-text="copied ? 'Copiado' : 'Copiar'">Copiar</span>
+				</button>
+			</div>
+			<div class="flex justify-center pt-2">
+				<button
+					type="button"
+					@click="window.location.href='/'"
+					class="btn bg-gray-200 hover:bg-gray-300 text-gray-800 text-sm px-6"
+				>Cerrar</button>
+			</div>
+		</div>
+	</div>
+}

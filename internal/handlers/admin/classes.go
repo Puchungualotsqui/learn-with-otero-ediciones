@@ -67,7 +67,7 @@ func HandleAdminClassCreatePost(store *sqlite.Store, w http.ResponseWriter, r *h
 	modifyURL := fmt.Sprintf("/admin/class/modify?class_id=%d", class.Id)
 
 	adminMessage.AdminMessage(
-		"✅ Clase creada correctamente",
+		"Clase creada correctamente",
 		message,
 		modifyURL,
 		"Ir a modificar esta clase",
@@ -198,6 +198,33 @@ func HandleAdminClassModifyUpdate(store *sqlite.Store, w http.ResponseWriter, r 
 
 	message := fmt.Sprintf("Class: %s . Was modified", classId)
 	adminMessage.AdminMessage("Clase actualizada", message, "", "").Render(r.Context(), w)
+}
+
+func HandleAdminClassModifyRefreshCode(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Invalid form", http.StatusBadRequest)
+		return
+	}
+
+	classID, err := strconv.Atoi(strings.TrimSpace(r.FormValue("class_id")))
+	if err != nil || classID <= 0 {
+		http.Error(w, "Clase inválida", http.StatusBadRequest)
+		return
+	}
+
+	code, err := store.RefreshClassCode(classID)
+	if err != nil {
+		if errors.Is(err, sqlite.ErrClassNotFound) {
+			http.Error(w, "Clase no encontrada", http.StatusNotFound)
+			return
+		}
+		telemetry.Error(r.Context(), "admin.class.refresh_code_failed", err, "class_id", classID)
+		http.Error(w, "Error refrescando el código de la clase", http.StatusInternalServerError)
+		return
+	}
+
+	telemetry.Event(r.Context(), "admin.class.code_refreshed", "class_id", classID)
+	adminClassModifyForm.ClassCodeBox(classID, code).Render(r.Context(), w)
 }
 
 func HandleAdminClassModifyDelete(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {

@@ -81,12 +81,15 @@ func (s *Store) UpdateSchools(add []string, renames []SchoolRename, deleteIDs []
 	defer tx.Rollback()
 
 	for _, id := range deleteIDs {
-		var inUse int
+		var inUse, classesInUse int
 		if err := tx.QueryRow(`SELECT COUNT(*) FROM user_schools WHERE school_id = ?`, id).Scan(&inUse); err != nil {
 			return fmt.Errorf("check school %d usage: %w", id, err)
 		}
-		if inUse > 0 {
-			return fmt.Errorf("no se puede eliminar el colegio %d porque tiene %d usuario(s) asignado(s)", id, inUse)
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM classes WHERE school_id = ?`, id).Scan(&classesInUse); err != nil {
+			return fmt.Errorf("check school %d class usage: %w", id, err)
+		}
+		if inUse > 0 || classesInUse > 0 {
+			return fmt.Errorf("no se puede eliminar el colegio %d porque tiene %d usuario(s) y %d clase(s) asignado(s)", id, inUse, classesInUse)
 		}
 		if _, err := tx.Exec(`DELETE FROM schools WHERE id = ?`, id); err != nil {
 			return fmt.Errorf("delete school %d: %w", id, err)

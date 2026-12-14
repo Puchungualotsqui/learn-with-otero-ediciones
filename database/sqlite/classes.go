@@ -1,7 +1,9 @@
 package sqlite
 
 import (
+	"crypto/rand"
 	"database/sql"
+	"errors"
 	"fmt"
 	"frontend/database/models"
 	"strings"
@@ -12,11 +14,81 @@ var Grades []string = []string{
 	"1secundaria", "2secundaria", "3secundaria", "4secundaria", "5secundaria", "6secundaria",
 }
 
+const classCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+const classCodeLength = 8
+
+var ErrClassNotFound = errors.New("class not found")
+
+type rowQuerier interface {
+	QueryRow(query string, args ...any) *sql.Row
+}
+
+type classScanner interface {
+	Scan(dest ...any) error
+}
+
+func scanClass(scanner classScanner, c *models.Class) error {
+	return scanner.Scan(
+		&c.Id,
+		&c.Name,
+		&c.StudentName,
+		&c.Description,
+		&c.Grade,
+		&c.Subject,
+		&c.SchoolID,
+		&c.Paralelo,
+		&c.Code,
+	)
+}
+
+func generateClassCode() (string, error) {
+	b := make([]byte, classCodeLength)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	var code strings.Builder
+	code.Grow(classCodeLength)
+	for _, value := range b {
+		code.WriteByte(classCodeAlphabet[int(value)%len(classCodeAlphabet)])
+	}
+	return code.String(), nil
+}
+
+func generateUniqueClassCode(q rowQuerier) (string, error) {
+	for attempt := 0; attempt < 20; attempt++ {
+		code, err := generateClassCode()
+		if err != nil {
+			return "", err
+		}
+		var count int
+		if err := q.QueryRow(`SELECT COUNT(*) FROM classes WHERE code = ?`, code).Scan(&count); err != nil {
+			return "", err
+		}
+		if count == 0 {
+			return code, nil
+		}
+	}
+	return "", fmt.Errorf("could not generate a unique class code")
+}
+
 func (s *Store) CreateClass(name, description, grade, subject string) (*models.Class, error) {
-	res, err := s.DB.Exec(`
-		INSERT INTO classes (name, description, grade, subject)
-		VALUES (?, ?, ?, ?)
-	`, name, description, grade, subject)
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	code, err := generateUniqueClassCode(tx)
+	if err != nil {
+		return nil, err
+	}
+
+	res, err := tx.Exec(`
+		INSERT INTO classes (
+			name, student_name, description, grade, subject, school_id, paralelo, code
+		)
+		VALUES (?, ?, ?, ?, ?, 0, '', ?)
+	`, name, name, description, grade, subject, code)
 	if err != nil {
 		return nil, err
 	}
@@ -26,29 +98,125 @@ func (s *Store) CreateClass(name, description, grade, subject string) (*models.C
 		return nil, err
 	}
 
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+
 	class := &models.Class{
 		Id:          int(id),
 		Name:        name,
+		StudentName: name,
 		Description: description,
 		Grade:       grade,
 		Subject:     subject,
+		Code:        code,
 		Users:       []string{}, // empty by default
 	}
 
 	return class, nil
 }
 
+// CreateClassForProfessor creates a class with a generated name and code, and
+// enrolls its creator as the professor of record.
+func (s *Store) CreateClassForProfessor(creator string, schoolID int, subject, grade, paralelo string) (*models.Class, error) {
+	subject = strings.TrimSpace(subject)
+	grade = strings.TrimSpace(grade)
+	paralelo = strings.Join(strings.Fields(paralelo), " ")
+	if subject == "" || grade == "" {
+		return nil, fmt.Errorf("subject and grade are required")
+	}
+
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	var schoolName string
+	if err := tx.QueryRow(`SELECT name FROM schools WHERE id = ?`, schoolID).Scan(&schoolName); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("school not found")
+		}
+		return nil, err
+	}
+
+	fullBase := schoolName + " - " + subject
+	studentBase := subject
+	if paralelo != "" {
+		fullBase += " - " + paralelo
+		studentBase += " - " + paralelo
+	}
+
+	var name, studentName string
+	for n := 1; ; n++ {
+		candidate := fmt.Sprintf("%s - %d", fullBase, n)
+		var count int
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM classes WHERE name = ?`, candidate).Scan(&count); err != nil {
+			return nil, err
+		}
+		if count == 0 {
+			name = candidate
+			studentName = fmt.Sprintf("%s - %d", studentBase, n)
+			break
+		}
+	}
+
+	code, err := generateUniqueClassCode(tx)
+	if err != nil {
+		return nil, err
+	}
+
+	res, err := tx.Exec(`
+		INSERT INTO classes (
+			name, student_name, description, grade, subject, school_id, paralelo, code
+		)
+		VALUES (?, ?, '', ?, ?, ?, ?, ?)
+	`, name, studentName, grade, subject, schoolID, paralelo, code)
+	if err != nil {
+		return nil, err
+	}
+
+	id, err := res.LastInsertId()
+	if err != nil {
+		return nil, err
+	}
+
+	if _, err := tx.Exec(`
+		INSERT OR IGNORE INTO class_users (class_id, username)
+		VALUES (?, ?)
+	`, id, creator); err != nil {
+		return nil, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+
+	return &models.Class{
+		Id:          int(id),
+		Name:        name,
+		StudentName: studentName,
+		Description: "",
+		Grade:       grade,
+		Subject:     subject,
+		SchoolID:    schoolID,
+		Paralelo:    paralelo,
+		Code:        code,
+		Users:       []string{creator},
+	}, nil
+}
+
 func (s *Store) GetClass(id int) (*models.Class, error) {
 	row := s.DB.QueryRow(`
-		SELECT id, name, description, grade, subject
+		SELECT id, name, student_name, description, grade, subject, school_id, paralelo, code
 		FROM classes
 		WHERE id = ?
 	`, id)
 
 	var c models.Class
-	if err := row.Scan(&c.Id, &c.Name, &c.Description, &c.Grade, &c.Subject); err != nil {
-		if err == sql.ErrNoRows {
-			return nil, fmt.Errorf("class not found")
+	if err := scanClass(row, &c); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrClassNotFound
 		}
 		return nil, err
 	}
@@ -73,6 +241,69 @@ func (s *Store) GetClass(id int) (*models.Class, error) {
 	}
 
 	return &c, userRows.Err()
+}
+
+func (s *Store) GetClassByCode(code string) (*models.Class, error) {
+	code = strings.ToUpper(strings.TrimSpace(code))
+	if code == "" {
+		return nil, ErrClassNotFound
+	}
+	row := s.DB.QueryRow(`
+		SELECT id, name, student_name, description, grade, subject, school_id, paralelo, code
+		FROM classes
+		WHERE UPPER(code) = ?
+	`, code)
+
+	var c models.Class
+	if err := scanClass(row, &c); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrClassNotFound
+		}
+		return nil, err
+	}
+	return &c, nil
+}
+
+func (s *Store) ClassHasUser(classID int, username string) (bool, error) {
+	var count int
+	if err := s.DB.QueryRow(`
+		SELECT COUNT(*)
+		FROM class_users
+		WHERE class_id = ? AND username = ?
+	`, classID, username).Scan(&count); err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
+
+func (s *Store) RefreshClassCode(classID int) (string, error) {
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+
+	var exists int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM classes WHERE id = ?`, classID).Scan(&exists); err != nil {
+		return "", err
+	}
+	if exists == 0 {
+		return "", ErrClassNotFound
+	}
+
+	code, err := generateUniqueClassCode(tx)
+	if err != nil {
+		return "", err
+	}
+
+	if _, err := tx.Exec(`UPDATE classes SET code = ? WHERE id = ?`, code, classID); err != nil {
+		return "", err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return "", err
+	}
+	return code, nil
 }
 
 func (s *Store) AddUserToClass(classID int, username string) error {
@@ -122,15 +353,16 @@ func (s *Store) DeleteClass(classID int) error {
 func (s *Store) UpdateClass(id int, name, description, grade, subject string) error {
 	_, err := s.DB.Exec(`
 		UPDATE classes
-		SET name = ?, description = ?, grade = ?, subject = ?
+		SET name = ?, description = ?, grade = ?, subject = ?,
+			student_name = CASE WHEN school_id = 0 THEN ? ELSE student_name END
 		WHERE id = ?
-	`, name, description, grade, subject, id)
+	`, name, description, grade, subject, name, id)
 	return err
 }
 
 func (s *Store) SearchClasses(idQuery, nameQuery, descQuery, grade, subject string) ([]*models.Class, error) {
 	query := `
-		SELECT id, name, description, grade, subject
+		SELECT id, name, student_name, description, grade, subject, school_id, paralelo, code
 		FROM classes
 		WHERE 1=1
 	`
@@ -172,13 +404,7 @@ func (s *Store) SearchClasses(idQuery, nameQuery, descQuery, grade, subject stri
 	results := make([]*models.Class, 0)
 	for rows.Next() {
 		var c models.Class
-		if err := rows.Scan(
-			&c.Id,
-			&c.Name,
-			&c.Description,
-			&c.Grade,
-			&c.Subject,
-		); err != nil {
+		if err := scanClass(rows, &c); err != nil {
 			return nil, fmt.Errorf("scan class: %w", err)
 		}
 
@@ -206,7 +432,7 @@ func (s *Store) GetClassesByIDs(classIDs []int) (map[int]*models.Class, error) {
 	}
 
 	rows, err := s.DB.Query(`
-		SELECT id, name, description, grade, subject
+		SELECT id, name, student_name, description, grade, subject, school_id, paralelo, code
 		FROM classes
 		WHERE id IN (`+strings.Join(placeholders, ",")+`)
 	`, args...)
@@ -217,7 +443,7 @@ func (s *Store) GetClassesByIDs(classIDs []int) (map[int]*models.Class, error) {
 
 	for rows.Next() {
 		var class models.Class
-		if err := rows.Scan(&class.Id, &class.Name, &class.Description, &class.Grade, &class.Subject); err != nil {
+		if err := scanClass(rows, &class); err != nil {
 			return nil, fmt.Errorf("scan class by id: %w", err)
 		}
 		classes[class.Id] = &class
@@ -233,9 +459,13 @@ func (s *Store) GetClassesByUsername(username string) ([]*models.Class, error) {
 		SELECT
 			c.id,
 			c.name,
+			c.student_name,
 			c.description,
 			c.grade,
-			c.subject
+			c.subject,
+			c.school_id,
+			c.paralelo,
+			c.code
 		FROM class_users cu
 		JOIN classes c ON c.id = cu.class_id
 		WHERE cu.username = ?
@@ -249,13 +479,7 @@ func (s *Store) GetClassesByUsername(username string) ([]*models.Class, error) {
 	classes := make([]*models.Class, 0)
 	for rows.Next() {
 		var c models.Class
-		if err := rows.Scan(
-			&c.Id,
-			&c.Name,
-			&c.Description,
-			&c.Grade,
-			&c.Subject,
-		); err != nil {
+		if err := scanClass(rows, &c); err != nil {
 			return nil, fmt.Errorf("scan class: %w", err)
 		}
 		classes = append(classes, &c)

@@ -105,6 +105,14 @@ func New(store *sqlite.Store, b2 *storage.B2Storage, opts Options) http.Handler 
 	protected.HandleFunc("POST /settings/school", r.handleSettingsSchool)
 	protected.HandleFunc("POST /settings/grade", r.handleSettingsGrade)
 
+	protected.HandleFunc("GET /classes/create/modal", r.handleClassCreateModal)
+	protected.HandleFunc("POST /classes/create", r.handleClassCreatePost)
+	protected.HandleFunc("GET /classes/join/modal", r.handleClassJoinModal)
+	protected.HandleFunc("POST /classes/join", r.handleClassJoinPost)
+	protected.HandleFunc("GET /{class}/estudiantes", r.withClass(r.handleClassStudents))
+	protected.HandleFunc("POST /{class}/estudiantes/kick", r.withClass(r.handleClassKickStudent))
+	protected.HandleFunc("POST /{class}/estudiantes/refresh-code", r.withClass(r.handleClassRefreshCode))
+
 	protected.HandleFunc("GET /{class}/asignaciones", r.withClass(r.handleAssignmentsDefault))
 	protected.HandleFunc("POST /{class}/asignaciones/new", r.withClass(r.handleAssignmentNew))
 	protected.HandleFunc("DELETE /{class}/asignaciones/delete", r.withClass(r.handleAssignmentDelete))
@@ -133,6 +141,7 @@ func New(store *sqlite.Store, b2 *storage.B2Storage, opts Options) http.Handler 
 	protected.HandleFunc("GET /admin/class/modify", r.requireAdmin(r.handleAdminClassModifyDefault))
 	protected.HandleFunc("GET /admin/class/modify/search", r.requireAdmin(r.handleAdminClassModifySearch))
 	protected.HandleFunc("POST /admin/class/modify/update", r.requireAdmin(r.handleAdminClassModifyUpdate))
+	protected.HandleFunc("POST /admin/class/modify/refresh-code", r.requireAdmin(r.handleAdminClassModifyRefreshCode))
 	protected.HandleFunc("POST /admin/class/modify/delete", r.requireAdmin(r.handleAdminClassModifyDelete))
 	protected.HandleFunc("GET /admin/class/search", r.requireAdmin(r.handleAdminClassSearchDefault))
 	protected.HandleFunc("GET /admin/class/search/look-up", r.requireAdmin(r.handleAdminClassSearchLookUp))
@@ -242,6 +251,38 @@ func (r *Router) handleHealth(w http.ResponseWriter, req *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Write([]byte("ok"))
+}
+
+func (r *Router) handleClassCreateModal(w http.ResponseWriter, req *http.Request) {
+	auth := authFrom(req)
+	commonUsers.HandleClassCreateModal(r.store, w, req, auth.User)
+}
+
+func (r *Router) handleClassCreatePost(w http.ResponseWriter, req *http.Request) {
+	auth := authFrom(req)
+	commonUsers.HandleClassCreatePost(r.store, w, req, auth.User)
+}
+
+func (r *Router) handleClassJoinModal(w http.ResponseWriter, req *http.Request) {
+	auth := authFrom(req)
+	commonUsers.HandleClassJoinModal(r.store, w, req, auth.User)
+}
+
+func (r *Router) handleClassJoinPost(w http.ResponseWriter, req *http.Request) {
+	auth := authFrom(req)
+	commonUsers.HandleClassJoinPost(r.store, w, req, auth.User)
+}
+
+func (r *Router) handleClassStudents(w http.ResponseWriter, req *http.Request, classID int, auth *AuthContext) {
+	commonUsers.HandleClassStudents(r.store, w, req, classID, auth.User)
+}
+
+func (r *Router) handleClassKickStudent(w http.ResponseWriter, req *http.Request, classID int, auth *AuthContext) {
+	commonUsers.HandleClassKickStudent(r.store, w, req, classID, auth.User)
+}
+
+func (r *Router) handleClassRefreshCode(w http.ResponseWriter, req *http.Request, classID int, auth *AuthContext) {
+	commonUsers.HandleClassRefreshCode(r.store, w, req, classID, auth.User)
 }
 
 func (r *Router) handleHome(w http.ResponseWriter, req *http.Request) {
@@ -408,6 +449,9 @@ func (r *Router) handleAdminClassModifySearch(w http.ResponseWriter, req *http.R
 }
 func (r *Router) handleAdminClassModifyUpdate(w http.ResponseWriter, req *http.Request) {
 	admin.HandleAdminClassModifyUpdate(r.store, w, req)
+}
+func (r *Router) handleAdminClassModifyRefreshCode(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminClassModifyRefreshCode(r.store, w, req)
 }
 func (r *Router) handleAdminClassModifyDelete(w http.ResponseWriter, req *http.Request) {
 	admin.HandleAdminClassModifyDelete(r.store, w, req)
