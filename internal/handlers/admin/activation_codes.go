@@ -1,8 +1,13 @@
 package admin
 
 import (
+	"bytes"
+	"encoding/csv"
 	"errors"
+	"fmt"
+	"frontend/database/models"
 	"frontend/database/sqlite"
+	"frontend/helper"
 	"frontend/internal/render"
 	"frontend/internal/telemetry"
 	"frontend/templates/body"
@@ -148,6 +153,132 @@ func HandleAdminSubjectCodesBatch(store *sqlite.Store, w http.ResponseWriter, r 
 		adminActivationBatchDetail.ActivationBatchDetail(batch, codes),
 		body.Home,
 	)
+}
+
+func parseExportFlag(value string) bool {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "1", "true", "on", "yes", "si", "sí":
+		return true
+	default:
+		return false
+	}
+}
+
+func exportShouldExclude(r *http.Request, excludeParam, includeParam string) bool {
+	query := r.URL.Query()
+	if values, ok := query[excludeParam]; ok && len(values) > 0 {
+		return parseExportFlag(values[0])
+	}
+	if values, ok := query[includeParam]; ok && len(values) > 0 {
+		return !parseExportFlag(values[0])
+	}
+	return false
+}
+
+func loadActivationCodesForExport(store *sqlite.Store, w http.ResponseWriter, r *http.Request) (*models.ActivationBatch, []*models.ActivationCode, bool) {
+	batchID, err := strconv.Atoi(strings.TrimSpace(r.URL.Query().Get("batch_id")))
+	if err != nil || batchID <= 0 {
+		http.Error(w, "Lote inválido", http.StatusBadRequest)
+		return nil, nil, false
+	}
+
+	batch, err := store.GetActivationBatch(batchID)
+	if err != nil {
+		if errors.Is(err, sqlite.ErrActivationBatchNotFound) {
+			http.Error(w, "Lote no encontrado", http.StatusNotFound)
+			return nil, nil, false
+		}
+		telemetry.Error(r.Context(), "admin.activation_batch.export_lookup_failed", err, "batch_id", batchID)
+		http.Error(w, "No se pudo cargar el lote", http.StatusInternalServerError)
+		return nil, nil, false
+	}
+
+	codes, err := store.ListActivationCodesByBatch(batchID)
+	if err != nil {
+		telemetry.Error(r.Context(), "admin.activation_codes.export_list_failed", err, "batch_id", batchID)
+		http.Error(w, "No se pudieron cargar los códigos", http.StatusInternalServerError)
+		return nil, nil, false
+	}
+
+	excludeInvalid := exportShouldExclude(r, "exclude_invalid", "include_invalid")
+	excludeUsed := exportShouldExclude(r, "exclude_used", "include_used")
+
+	filtered := make([]*models.ActivationCode, 0, len(codes))
+	for _, code := range codes {
+		if excludeInvalid && code.State == models.ActivationStateInvalid {
+			continue
+		}
+		if excludeUsed && code.State == models.ActivationStateUsed {
+			continue
+		}
+		filtered = append(filtered, code)
+	}
+
+	return batch, filtered, true
+}
+
+func HandleAdminSubjectCodesBatchExportCSV(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {
+	batch, codes, ok := loadActivationCodesForExport(store, w, r)
+	if !ok {
+		return
+	}
+
+	var buf bytes.Buffer
+	writer := csv.NewWriter(&buf)
+	if err := writer.Write([]string{"Codigo", "Estado", "Estudiante", "Colegio", "Usado el"}); err != nil {
+		telemetry.Error(r.Context(), "admin.activation_codes.export_csv_failed", err, "batch_id", batch.ID)
+		http.Error(w, "No se pudo generar el CSV", http.StatusInternalServerError)
+		return
+	}
+	for _, code := range codes {
+		if err := writer.Write([]string{
+			code.Code,
+			models.ActivationStateLabel(code.State),
+			code.StudentLabel(),
+			code.UsedSchool,
+			helper.FormatStoredDateTime(code.UsedAt),
+		}); err != nil {
+			telemetry.Error(r.Context(), "admin.activation_codes.export_csv_failed", err, "batch_id", batch.ID)
+			http.Error(w, "No se pudo generar el CSV", http.StatusInternalServerError)
+			return
+		}
+	}
+	writer.Flush()
+	if err := writer.Error(); err != nil {
+		telemetry.Error(r.Context(), "admin.activation_codes.export_csv_failed", err, "batch_id", batch.ID)
+		http.Error(w, "No se pudo generar el CSV", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="lote-%d-codigos.csv"`, batch.ID))
+	_, _ = w.Write(buf.Bytes())
+	telemetry.Event(r.Context(), "admin.activation_codes.exported",
+		"batch_id", batch.ID, "format", "csv", "count", len(codes))
+}
+
+func HandleAdminSubjectCodesBatchExportPDF(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {
+	batch, codes, ok := loadActivationCodesForExport(store, w, r)
+	if !ok {
+		return
+	}
+
+	codeValues := make([]string, len(codes))
+	for i, code := range codes {
+		codeValues[i] = code.Code
+	}
+	pdf, err := helper.RenderActivationCodesPDF(codeValues)
+	if err != nil {
+		telemetry.Error(r.Context(), "admin.activation_codes.export_pdf_failed", err, "batch_id", batch.ID)
+		http.Error(w, "No se pudo generar el PDF", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="lote-%d-codigos.pdf"`, batch.ID))
+	_, _ = w.Write(pdf)
+	telemetry.Event(r.Context(), "admin.activation_codes.exported",
+		"batch_id", batch.ID, "format", "pdf", "count", len(codes))
 }
 
 func renderActivationBatchesPanel(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {

@@ -159,6 +159,8 @@ func New(store *sqlite.Store, b2 *storage.B2Storage, opts Options) http.Handler 
 	protected.HandleFunc("GET /admin/subject/codes/new", r.requireAdmin(r.handleAdminSubjectCodesNewModal))
 	protected.HandleFunc("POST /admin/subject/codes/create", r.requireAdmin(r.handleAdminSubjectCodesCreate))
 	protected.HandleFunc("GET /admin/subject/codes/batch", r.requireAdmin(r.handleAdminSubjectCodesBatch))
+	protected.HandleFunc("GET /admin/subject/codes/batch/export/csv", r.requireAdmin(r.handleAdminSubjectCodesBatchExportCSV))
+	protected.HandleFunc("GET /admin/subject/codes/batch/export/pdf", r.requireAdmin(r.handleAdminSubjectCodesBatchExportPDF))
 	protected.HandleFunc("POST /admin/subject/codes/batch/invalidate", r.requireAdmin(r.handleAdminSubjectCodesBatchInvalidate))
 	protected.HandleFunc("POST /admin/subject/codes/batch/reactivate", r.requireAdmin(r.handleAdminSubjectCodesBatchReactivate))
 	protected.HandleFunc("POST /admin/subject/codes/toggle", r.requireAdmin(r.handleAdminSubjectCodesToggle))
@@ -534,6 +536,12 @@ func (r *Router) handleAdminSubjectCodesCreate(w http.ResponseWriter, req *http.
 }
 func (r *Router) handleAdminSubjectCodesBatch(w http.ResponseWriter, req *http.Request) {
 	admin.HandleAdminSubjectCodesBatch(r.store, w, req)
+}
+func (r *Router) handleAdminSubjectCodesBatchExportCSV(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminSubjectCodesBatchExportCSV(r.store, w, req)
+}
+func (r *Router) handleAdminSubjectCodesBatchExportPDF(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminSubjectCodesBatchExportPDF(r.store, w, req)
 }
 func (r *Router) handleAdminSubjectCodesBatchInvalidate(w http.ResponseWriter, req *http.Request) {
 	admin.HandleAdminSubjectCodesBatchInvalidate(r.store, w, req)

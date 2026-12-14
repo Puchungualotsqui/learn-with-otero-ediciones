@@ -62,6 +62,33 @@ templ ActivationBatchCodesPanel(batch *models.ActivationBatch, codes []*models.A
 			</div>
 		</div>
 
+		<form method="get" class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
+			<input type="hidden" name="batch_id" value={ batch.ID }/>
+			<div class="flex flex-wrap items-center gap-4 text-sm text-gray-700">
+				<span class="font-medium">Descargar códigos:</span>
+				<label class="flex items-center gap-2 cursor-pointer">
+					<input type="checkbox" name="exclude_invalid" value="1" class="checkbox checkbox-sm checkbox-error"/>
+					<span>Excluir inválidos</span>
+				</label>
+				<label class="flex items-center gap-2 cursor-pointer">
+					<input type="checkbox" name="exclude_used" value="1" class="checkbox checkbox-sm checkbox-error"/>
+					<span>Excluir usados</span>
+				</label>
+			</div>
+			<div class="flex flex-wrap gap-2">
+				<button
+					type="submit"
+					formaction="/admin/subject/codes/batch/export/pdf"
+					class="btn btn-sm bg-red-600 hover:bg-red-700 text-white"
+				>Descargar PDF</button>
+				<button
+					type="submit"
+					formaction="/admin/subject/codes/batch/export/csv"
+					class="btn btn-sm bg-gray-200 hover:bg-gray-300 text-gray-800"
+				>Descargar CSV</button>
+			</div>
+		</form>
+
 		if len(codes) == 0 {
 			<p class="text-gray-400 italic text-center py-6">Este lote no tiene códigos.</p>
 		} else {
