@@ -375,6 +375,41 @@ func HandleClassKickStudent(store *sqlite.Store, w http.ResponseWriter, r *http.
 	renderClassStudentsPanel(store, w, r, classID)
 }
 
+func HandleClassDelete(store *sqlite.Store, w http.ResponseWriter, r *http.Request, classID int, user *models.User) {
+	if user.Role != "professor" {
+		http.Error(w, "Not allowed", http.StatusForbidden)
+		return
+	}
+
+	class, err := store.GetClass(classID)
+	if err != nil {
+		if errors.Is(err, sqlite.ErrClassNotFound) {
+			http.Error(w, "Clase no encontrada", http.StatusNotFound)
+			return
+		}
+		telemetry.Error(r.Context(), "class.delete.load_failed", err, "class_id", classID)
+		http.Error(w, "No se pudo cargar la clase", http.StatusInternalServerError)
+		return
+	}
+
+	if err := store.DeleteClass(classID); err != nil {
+		telemetry.Error(r.Context(), "class.delete.failed", err,
+			"class_id", classID, "username", user.Username)
+		http.Error(w, "No se pudo eliminar la clase", http.StatusInternalServerError)
+		return
+	}
+
+	telemetry.Event(r.Context(), "class.deleted",
+		"class_id", classID,
+		"username", user.Username,
+		"subject", class.Subject,
+		"grade", class.Grade,
+	)
+
+	w.Header().Set("HX-Redirect", "/")
+	w.WriteHeader(http.StatusOK)
+}
+
 func HandleClassRefreshCode(store *sqlite.Store, w http.ResponseWriter, r *http.Request, classID int, user *models.User) {
 	if user.Role != "professor" {
 		http.Error(w, "Not allowed", http.StatusForbidden)

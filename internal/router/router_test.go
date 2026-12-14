@@ -567,6 +567,67 @@ func TestStudentClassAccessRequiresSubjectActivation(t *testing.T) {
 	}
 }
 
+func TestProfessorCanDeleteClassAndStudentCannot(t *testing.T) {
+	store, app := newTestApp(t)
+	token, _ := csrfTokenFrom(t, app)
+
+	createTestUser(t, store, "prof", "prof-pass", "professor", "prof@example.com")
+	createTestUser(t, store, "student", "student-pass", "student", "s@example.com")
+	schools, err := store.ListSchools()
+	if err != nil || len(schools) == 0 {
+		t.Fatalf("list schools: %v", err)
+	}
+
+	class, err := store.CreateClassForProfessor("prof", schools[0].ID, "literatura", "1primaria", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.CreateAssignment(class.Id, "Assignment", "", "01/01/2030"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AddUserToClass(class.Id, "student"); err != nil {
+		t.Fatal(err)
+	}
+	activateStudentSubject(t, store, "student", "literatura")
+
+	path := "/" + itoa(class.Id) + "/delete"
+	studentSession, err := store.GenerateSession("student")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, requestWithSession(http.MethodDelete, path, "", studentSession, token))
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("student should not delete class, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if _, err := store.GetClass(class.Id); err != nil {
+		t.Fatalf("class was deleted by student: %v", err)
+	}
+
+	profSession, err := store.GenerateSession("prof")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, requestWithSession(http.MethodDelete, path, "", profSession, token))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("professor delete returned %d: %s", rec.Code, rec.Body.String())
+	}
+	if got := rec.Header().Get("HX-Redirect"); got != "/" {
+		t.Fatalf("expected redirect to home, got %q", got)
+	}
+	if _, err := store.GetClass(class.Id); err == nil {
+		t.Fatal("class still exists after professor deletion")
+	}
+	assignments, err := store.ListAssignmentsOfClass(class.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(assignments) != 0 {
+		t.Fatalf("class assignments were not deleted: %+v", assignments)
+	}
+}
+
 func TestHomeHidesResourcesTabWithoutVisibleAssets(t *testing.T) {
 	store, app := newTestApp(t)
 

@@ -121,6 +121,78 @@ func TestProfessorClassCreationGeneratesNameAndCode(t *testing.T) {
 	}
 }
 
+func TestDeleteClassCascadesRelatedData(t *testing.T) {
+	store := newTestStore(t)
+
+	if _, err := store.CreateUser(NewUser{
+		Username:      "student",
+		PlainPassword: "password123",
+		FirstName:     "Test",
+		FirstLastName: "Student",
+		Role:          "student",
+		PhoneNumber:   "1",
+		Email:         "student@example.com",
+		SchoolIDs:     []int{testSchoolID(t, store)},
+		Grades:        []string{"1primaria"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	class, err := store.CreateClass("Literature", "Test", "1primaria", "literatura")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AddUserToClass(class.Id, "student"); err != nil {
+		t.Fatal(err)
+	}
+
+	assignment, err := store.CreateAssignment(class.Id, "Essay", "Write it", "01/01/2030")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assignment.Content = []string{"content-a"}
+	if err := store.UpdateAssignment(class.Id, assignment); err != nil {
+		t.Fatal(err)
+	}
+	submission, err := store.GetSubmission(class.Id, assignment.Id, "student")
+	if err != nil {
+		t.Fatal(err)
+	}
+	submission.Description = "answer"
+	submission.Content = []string{"answer-a"}
+	if err := store.UpsertSubmission(class.Id, assignment.Id, submission); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := store.DeleteClass(class.Id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.GetClass(class.Id); !errors.Is(err, ErrClassNotFound) {
+		t.Fatalf("class itself was not deleted: %v", err)
+	}
+
+	checks := []struct {
+		name  string
+		query string
+		arg   int
+	}{
+		{"class_users", `SELECT COUNT(*) FROM class_users WHERE class_id = ?`, class.Id},
+		{"assignments", `SELECT COUNT(*) FROM assignments WHERE class_id = ?`, class.Id},
+		{"assignment_content", `SELECT COUNT(*) FROM assignment_content WHERE assignment_id = ?`, assignment.Id},
+		{"submissions", `SELECT COUNT(*) FROM submissions WHERE class_id = ?`, class.Id},
+		{"submission_content", `SELECT COUNT(*) FROM submission_content WHERE class_id = ?`, class.Id},
+	}
+	for _, check := range checks {
+		var count int
+		if err := store.DB.QueryRow(check.query, check.arg).Scan(&count); err != nil {
+			t.Fatalf("count %s: %v", check.name, err)
+		}
+		if count != 0 {
+			t.Fatalf("%s still has %d related rows after class deletion", check.name, count)
+		}
+	}
+}
+
 func TestMigrateBackfillsClassFields(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "legacy.sqlite"))
 	if err != nil {

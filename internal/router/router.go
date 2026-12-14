@@ -115,6 +115,8 @@ func New(store *sqlite.Store, b2 *storage.B2Storage, opts Options) http.Handler 
 	protected.HandleFunc("GET /{class}/estudiantes", r.withClass(r.handleClassStudents))
 	protected.HandleFunc("POST /{class}/estudiantes/kick", r.withClass(r.handleClassKickStudent))
 	protected.HandleFunc("POST /{class}/estudiantes/refresh-code", r.withClass(r.handleClassRefreshCode))
+	protected.HandleFunc("DELETE /{class}/delete", r.withClass(r.handleClassDelete))
+	protected.HandleFunc("POST /{class}/delete", r.withClass(r.handleClassDelete))
 
 	protected.HandleFunc("GET /{class}/asignaciones", r.withClass(r.handleAssignmentsDefault))
 	protected.HandleFunc("POST /{class}/asignaciones/new", r.withClass(r.handleAssignmentNew))
@@ -325,6 +327,10 @@ func (r *Router) handleClassKickStudent(w http.ResponseWriter, req *http.Request
 
 func (r *Router) handleClassRefreshCode(w http.ResponseWriter, req *http.Request, classID int, auth *AuthContext) {
 	commonUsers.HandleClassRefreshCode(r.store, w, req, classID, auth.User)
+}
+
+func (r *Router) handleClassDelete(w http.ResponseWriter, req *http.Request, classID int, auth *AuthContext) {
+	commonUsers.HandleClassDelete(r.store, w, req, classID, auth.User)
 }
 
 func (r *Router) handleHome(w http.ResponseWriter, req *http.Request) {

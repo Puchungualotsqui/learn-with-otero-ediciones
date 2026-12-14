@@ -37,7 +37,7 @@ func ClassSlot(item *models.Class, professor bool, hasResources bool) templ.Comp
 			buttonCount++
 		}
 		if professor {
-			buttonCount += 2
+			buttonCount += 3
 		}
 		fillers := (3 - (buttonCount % 3)) % 3
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"bg-white border border-gray-200 shadow hover:shadow-md transition rounded-lg flex flex-col\"><div class=\"p-5 flex-1\"><h2 class=\"text-lg font-semibold text-gray-900\">")
@@ -143,18 +143,31 @@ func ClassSlot(item *models.Class, professor bool, hasResources bool) templ.Comp
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\" hx-target=\"#content\" hx-push-url=\"true\" class=\"bg-white py-2 px-1 text-sm text-gray-700 hover:bg-gray-100 transition cursor-pointer\">Estudiantes</button> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\" hx-target=\"#content\" hx-push-url=\"true\" class=\"bg-white py-2 px-1 text-sm text-gray-700 hover:bg-gray-100 transition cursor-pointer\">Estudiantes</button> <button hx-delete=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var8 string
+			templ_7745c5c3_Var8, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/" + strconv.Itoa(item.Id) + "/delete").Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `templates/components/class/class-slot.templ`, Line: 65, Col: 55}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "\" hx-confirm=\"¿Seguro que quieres eliminar esta clase? Se eliminarán también sus asignaciones, entregas y estudiantes.\" class=\"bg-white py-2 px-1 text-sm text-red-600 hover:bg-red-50 transition cursor-pointer\">Eliminar</button> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
 		for i := 0; i < fillers; i++ {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<div class=\"bg-white\"></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<div class=\"bg-white\"></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

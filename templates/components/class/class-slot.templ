@@ -13,7 +13,7 @@ templ ClassSlot(item *models.Class, professor bool, hasResources bool) {
 			buttonCount++
 		}
 		if professor {
-			buttonCount += 2
+			buttonCount += 3
 		}
 		fillers := (3 - (buttonCount % 3)) % 3
 	}}
@@ -60,6 +60,12 @@ templ ClassSlot(item *models.Class, professor bool, hasResources bool) {
 					hx-push-url="true"
 					class="bg-white py-2 px-1 text-sm text-gray-700 hover:bg-gray-100 transition cursor-pointer">
 					Estudiantes
+				</button>
+				<button
+					hx-delete={"/" + strconv.Itoa(item.Id) + "/delete"}
+					hx-confirm="¿Seguro que quieres eliminar esta clase? Se eliminarán también sus asignaciones, entregas y estudiantes."
+					class="bg-white py-2 px-1 text-sm text-red-600 hover:bg-red-50 transition cursor-pointer">
+					Eliminar
 				</button>
 			}
 
