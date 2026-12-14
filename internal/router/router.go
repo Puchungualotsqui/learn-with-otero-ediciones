@@ -105,6 +105,9 @@ func New(store *sqlite.Store, b2 *storage.B2Storage, opts Options) http.Handler 
 	protected.HandleFunc("POST /settings/school", r.handleSettingsSchool)
 	protected.HandleFunc("POST /settings/grade", r.handleSettingsGrade)
 
+	protected.HandleFunc("GET /activate/modal", r.handleSubjectActivationModal)
+	protected.HandleFunc("POST /activate", r.handleSubjectActivate)
+
 	protected.HandleFunc("GET /classes/create/modal", r.handleClassCreateModal)
 	protected.HandleFunc("POST /classes/create", r.handleClassCreatePost)
 	protected.HandleFunc("GET /classes/join/modal", r.handleClassJoinModal)
@@ -150,6 +153,13 @@ func New(store *sqlite.Store, b2 *storage.B2Storage, opts Options) http.Handler 
 	protected.HandleFunc("POST /admin/subject/manage/update", r.requireAdmin(r.handleAdminSubjectManagerUpdate))
 	protected.HandleFunc("GET /admin/subject/rename", r.requireAdmin(r.handleAdminSubjectRenameDefault))
 	protected.HandleFunc("POST /admin/subject/rename/update", r.requireAdmin(r.handleAdminSubjectRenameUpdate))
+	protected.HandleFunc("GET /admin/subject/codes", r.requireAdmin(r.handleAdminSubjectCodesDefault))
+	protected.HandleFunc("GET /admin/subject/codes/new", r.requireAdmin(r.handleAdminSubjectCodesNewModal))
+	protected.HandleFunc("POST /admin/subject/codes/create", r.requireAdmin(r.handleAdminSubjectCodesCreate))
+	protected.HandleFunc("GET /admin/subject/codes/batch", r.requireAdmin(r.handleAdminSubjectCodesBatch))
+	protected.HandleFunc("POST /admin/subject/codes/batch/invalidate", r.requireAdmin(r.handleAdminSubjectCodesBatchInvalidate))
+	protected.HandleFunc("POST /admin/subject/codes/batch/reactivate", r.requireAdmin(r.handleAdminSubjectCodesBatchReactivate))
+	protected.HandleFunc("POST /admin/subject/codes/toggle", r.requireAdmin(r.handleAdminSubjectCodesToggle))
 
 	protected.HandleFunc("GET /admin/school/manage", r.requireAdmin(r.handleAdminSchoolManagerDefault))
 	protected.HandleFunc("POST /admin/school/manage/update", r.requireAdmin(r.handleAdminSchoolManagerUpdate))
@@ -240,6 +250,28 @@ func (r *Router) withClass(next func(http.ResponseWriter, *http.Request, int, *A
 			return
 		}
 
+		if auth.User.Role == "student" {
+			class, err := r.store.GetClass(classID)
+			if err != nil {
+				http.NotFound(w, req)
+				return
+			}
+			activated, err := r.store.HasStudentSubject(auth.User.Username, class.Subject)
+			if err != nil {
+				telemetry.Error(req.Context(), "class.subject_activation_check_failed", err, "class_id", classID)
+				http.Error(w, "Error verificando la activación de la materia", http.StatusInternalServerError)
+				return
+			}
+			if !activated {
+				if req.Method == http.MethodGet {
+					commonUsers.HandleSubjectActivationRequired(w, req, class.Subject, req.URL.RequestURI())
+					return
+				}
+				http.Error(w, "Activa la materia para continuar", http.StatusForbidden)
+				return
+			}
+		}
+
 		next(w, req, classID, auth)
 	}
 }
@@ -251,6 +283,16 @@ func (r *Router) handleHealth(w http.ResponseWriter, req *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Write([]byte("ok"))
+}
+
+func (r *Router) handleSubjectActivationModal(w http.ResponseWriter, req *http.Request) {
+	auth := authFrom(req)
+	commonUsers.HandleSubjectActivationModal(w, req, auth.User)
+}
+
+func (r *Router) handleSubjectActivate(w http.ResponseWriter, req *http.Request) {
+	auth := authFrom(req)
+	commonUsers.HandleSubjectActivate(r.store, w, req, auth.User)
 }
 
 func (r *Router) handleClassCreateModal(w http.ResponseWriter, req *http.Request) {
@@ -474,6 +516,27 @@ func (r *Router) handleAdminSubjectRenameDefault(w http.ResponseWriter, req *htt
 }
 func (r *Router) handleAdminSubjectRenameUpdate(w http.ResponseWriter, req *http.Request) {
 	admin.HandleAdminSubjectRenameUpdate(r.store, w, req)
+}
+func (r *Router) handleAdminSubjectCodesDefault(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminSubjectCodesDefault(r.store, w, req)
+}
+func (r *Router) handleAdminSubjectCodesNewModal(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminSubjectCodesNewModal(r.store, w, req)
+}
+func (r *Router) handleAdminSubjectCodesCreate(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminSubjectCodesCreate(r.store, w, req)
+}
+func (r *Router) handleAdminSubjectCodesBatch(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminSubjectCodesBatch(r.store, w, req)
+}
+func (r *Router) handleAdminSubjectCodesBatchInvalidate(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminSubjectCodesBatchInvalidate(r.store, w, req)
+}
+func (r *Router) handleAdminSubjectCodesBatchReactivate(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminSubjectCodesBatchReactivate(r.store, w, req)
+}
+func (r *Router) handleAdminSubjectCodesToggle(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminSubjectCodesToggle(r.store, w, req)
 }
 func (r *Router) handleAdminSchoolManagerDefault(w http.ResponseWriter, req *http.Request) {
 	admin.HandleAdminSchoolsManagerDefault(r.store, w, req)

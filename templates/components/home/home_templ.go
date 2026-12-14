@@ -41,7 +41,7 @@ func Home(slotsInfo []*models.Class, professor bool, hasResources map[int]bool) 
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<button type=\"button\" hx-get=\"/classes/join/modal\" hx-target=\"#modal-root\" hx-swap=\"innerHTML\" class=\"px-4 py-2 rounded-md text-sm font-semibold bg-red-600 hover:bg-red-700 text-white transition cursor-pointer\">Unirse a una clase</button>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<div class=\"flex flex-wrap justify-end gap-2\"><button type=\"button\" hx-get=\"/classes/join/modal\" hx-target=\"#modal-root\" hx-swap=\"innerHTML\" class=\"px-4 py-2 rounded-md text-sm font-semibold bg-red-600 hover:bg-red-700 text-white transition cursor-pointer\">Unirse a una clase</button> <button type=\"button\" hx-get=\"/activate/modal\" hx-target=\"#modal-root\" hx-swap=\"innerHTML\" class=\"px-4 py-2 rounded-md text-sm font-semibold bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 transition cursor-pointer\">Activar materia</button></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

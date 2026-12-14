@@ -29,6 +29,19 @@ func TodayString() string {
 	return NowInLaPaz().Format("02/01/2006")
 }
 
+// FormatStoredDateTime converts a stored RFC3339 timestamp into the local
+// La Paz display format. Unknown or empty values are returned unchanged.
+func FormatStoredDateTime(value string) string {
+	if value == "" {
+		return ""
+	}
+	t, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		return value
+	}
+	return t.In(laPazLocation).Format("02/01/2006 15:04")
+}
+
 // DateStatus represents how far we are from a due date.
 type DateStatus struct {
 	Past     bool // true if due date already passed (after end of that day)

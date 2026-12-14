@@ -67,8 +67,10 @@ func (s *Store) DeleteSubjects(names []string) error {
 		if err := tx.QueryRow(`
 			SELECT
 				(SELECT COUNT(*) FROM classes WHERE subject = ?) +
-				(SELECT COUNT(*) FROM assets   WHERE subject = ?)
-		`, name, name).Scan(&count); err != nil {
+				(SELECT COUNT(*) FROM assets   WHERE subject = ?) +
+				(SELECT COUNT(*) FROM activation_batches WHERE subject = ?) +
+				(SELECT COUNT(*) FROM student_subjects WHERE subject = ?)
+		`, name, name, name, name).Scan(&count); err != nil {
 			return fmt.Errorf("check subject %q usage: %w", name, err)
 		}
 
@@ -132,7 +134,24 @@ func (s *Store) RenameSubjects(renames []SubjectRename) error {
 			return fmt.Errorf("update assets subject %q -> %q: %w", oldName, newName, err)
 		}
 
-		// 4. Delete old subject
+		// 4. Update activation batches and student activations
+		if _, err := tx.Exec(`
+			UPDATE activation_batches
+			SET subject = ?
+			WHERE subject = ?
+		`, newName, oldName); err != nil {
+			return fmt.Errorf("update activation batches subject %q -> %q: %w", oldName, newName, err)
+		}
+
+		if _, err := tx.Exec(`
+			UPDATE student_subjects
+			SET subject = ?
+			WHERE subject = ?
+		`, newName, oldName); err != nil {
+			return fmt.Errorf("update student subjects %q -> %q: %w", oldName, newName, err)
+		}
+
+		// 5. Delete old subject
 		if _, err := tx.Exec(`
 			DELETE FROM subjects
 			WHERE name = ?

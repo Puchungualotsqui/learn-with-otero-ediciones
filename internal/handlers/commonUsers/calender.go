@@ -83,11 +83,23 @@ func HandleCalendarStudentDefault(store *sqlite.Store, w http.ResponseWriter, r 
 
 	bundles := make([]AssignmentBundle, 0)
 
+	activatedSubjects := map[string]bool(nil)
+	if !professor {
+		activatedSubjects, err = store.ListStudentSubjects(username)
+		if err != nil {
+			telemetry.Error(r.Context(), "calendar.activations_load_failed", err)
+			activatedSubjects = map[string]bool{}
+		}
+	}
+
 	for _, classID := range user.Classes {
 		assignments := assignmentsByClass[classID]
 
 		classModel, ok := classesByID[classID]
 		if !ok {
+			continue
+		}
+		if !professor && !activatedSubjects[classModel.Subject] {
 			continue
 		}
 

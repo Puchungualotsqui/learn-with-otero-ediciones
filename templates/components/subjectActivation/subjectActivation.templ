@@ -1,0 +1,105 @@
+package subjectActivation
+
+templ ActivationModal(subject string, nextURL string, errorMessage string, code string) {
+	<div
+		id="subject-activation-modal"
+		x-data="{ open: true }"
+		x-show="open"
+		x-cloak
+		@keydown.escape.window="open = false"
+		@click.self="open = false"
+		class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
+	>
+		<div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4">
+			<div class="flex items-start justify-between gap-4">
+				<div>
+					<h2 class="text-lg font-semibold text-gray-900">Activar materia</h2>
+					if subject != "" {
+						<p class="text-sm text-gray-500 mt-1">Para acceder a esta clase necesitas activar la materia { subject }.</p>
+					} else {
+						<p class="text-sm text-gray-500 mt-1">Ingresa el código de activación de tu libro.</p>
+					}
+				</div>
+				<button
+					type="button"
+					@click="open = false"
+					aria-label="Cerrar"
+					class="text-gray-400 hover:text-gray-700 text-xl leading-none cursor-pointer"
+				>×</button>
+			</div>
+
+			if errorMessage != "" {
+				<div class="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+					{ errorMessage }
+				</div>
+			}
+
+			<form
+				hx-post="/activate"
+				hx-target="#subject-activation-modal"
+				hx-swap="outerHTML"
+				class="space-y-4"
+			>
+				if subject != "" {
+					<input type="hidden" name="subject" value={ subject }/>
+				}
+				if nextURL != "" {
+					<input type="hidden" name="next" value={ nextURL }/>
+				}
+				<div class="flex flex-col">
+					<label for="subject-activation-code" class="text-sm font-medium text-gray-700 mb-1">Código de activación</label>
+					<div class="flex gap-2">
+						<input
+							x-ref="codeInput"
+							id="subject-activation-code"
+							type="text"
+							name="code"
+							value={ code }
+							required
+							autocomplete="off"
+							placeholder="Código de activación"
+							class="input input-bordered w-full bg-white border-gray-300 text-gray-800 uppercase tracking-widest focus:border-red-400 focus:ring-1 focus:ring-red-400 text-sm"
+						/>
+						<button
+							type="button"
+							@click="navigator.clipboard.readText().then(t => { $refs.codeInput.value = t.trim() }).catch(() => {})"
+							class="btn bg-gray-200 hover:bg-gray-300 text-gray-800 text-sm"
+						>Pegar</button>
+					</div>
+				</div>
+
+				<div class="flex justify-end gap-3 pt-2">
+					<button
+						type="button"
+						@click="open = false"
+						class="btn bg-gray-200 hover:bg-gray-300 text-gray-800 text-sm"
+					>Cancelar</button>
+					<button
+						type="submit"
+						class="btn bg-red-600 hover:bg-red-700 text-white text-sm px-6"
+					>Activar</button>
+				</div>
+			</form>
+		</div>
+	</div>
+}
+
+templ ActivationSuccessModal(subject string) {
+	<div
+		@keydown.escape.window="window.location.href='/'"
+		@click.self="window.location.href='/'"
+		class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
+	>
+		<div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4 text-center">
+			<h2 class="text-lg font-semibold text-gray-900">Materia activada</h2>
+			<p class="text-sm text-gray-600">{ subject }</p>
+			<div class="flex justify-center pt-2">
+				<button
+					type="button"
+					@click="window.location.href='/'"
+					class="btn bg-red-600 hover:bg-red-700 text-white text-sm px-6"
+				>Continuar</button>
+			</div>
+		</div>
+	</div>
+}

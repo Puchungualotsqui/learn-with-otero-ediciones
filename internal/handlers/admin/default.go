@@ -45,7 +45,7 @@ var options []*dto.AdminOption = []*dto.AdminOption{
 	},
 	&dto.AdminOption{
 		Title:       "Gestión de Materias",
-		Description: "Crear, editar y administrar información de materias",
+		Description: "Crear, editar y administrar materias y sus códigos de activación",
 		SubUrl:      "subject",
 		SubOptions: []*dto.AdminSubOptionSlot{
 			&dto.AdminSubOptionSlot{
@@ -55,6 +55,10 @@ var options []*dto.AdminOption = []*dto.AdminOption{
 			&dto.AdminSubOptionSlot{
 				Title: "Renombrar",
 				Url:   "rename",
+			},
+			&dto.AdminSubOptionSlot{
+				Title: "Códigos",
+				Url:   "codes",
 			},
 		},
 	},

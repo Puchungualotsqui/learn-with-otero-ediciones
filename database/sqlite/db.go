@@ -172,6 +172,14 @@ func Init(path string, seedDemo bool) (*Store, error) {
 				return nil, fmt.Errorf("add student to class: %w", err)
 			}
 
+			if _, err := store.DB.Exec(`
+				INSERT OR IGNORE INTO student_subjects (username, subject, code_id, activated_at)
+				VALUES (?, ?, 0, ?)
+			`, "student1", "literatura", time.Now().UTC().Format(time.RFC3339)); err != nil {
+				_ = store.Close()
+				return nil, fmt.Errorf("activate sample student subject: %w", err)
+			}
+
 			if _, err := store.CreateAssignment(
 				class.Id,
 				"Álgebra I",
@@ -263,6 +271,35 @@ func (s *Store) Migrate() error {
 			FOREIGN KEY (subject) REFERENCES subjects(name)
 		);`,
 
+		`CREATE TABLE IF NOT EXISTS activation_batches (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL,
+			subject TEXT NOT NULL,
+			created_at TEXT NOT NULL DEFAULT '',
+			FOREIGN KEY (subject) REFERENCES subjects(name)
+		);`,
+
+		`CREATE TABLE IF NOT EXISTS activation_codes (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			batch_id INTEGER NOT NULL,
+			code TEXT NOT NULL UNIQUE,
+			state TEXT NOT NULL DEFAULT 'valid',
+			used_by TEXT NOT NULL DEFAULT '',
+			used_school TEXT NOT NULL DEFAULT '',
+			used_at TEXT NOT NULL DEFAULT '',
+			FOREIGN KEY (batch_id) REFERENCES activation_batches(id) ON DELETE CASCADE
+		);`,
+
+		`CREATE TABLE IF NOT EXISTS student_subjects (
+			username TEXT NOT NULL,
+			subject TEXT NOT NULL,
+			code_id INTEGER NOT NULL DEFAULT 0,
+			activated_at TEXT NOT NULL DEFAULT '',
+			PRIMARY KEY (username, subject),
+			FOREIGN KEY (username) REFERENCES users(username) ON DELETE CASCADE,
+			FOREIGN KEY (subject) REFERENCES subjects(name)
+		);`,
+
 		`CREATE TABLE IF NOT EXISTS class_users (
 			class_id INTEGER NOT NULL,
 			username TEXT NOT NULL,
@@ -335,6 +372,15 @@ func (s *Store) Migrate() error {
 
 		`CREATE INDEX IF NOT EXISTS idx_classes_subject_grade
 			ON classes(subject, grade);`,
+
+		`CREATE INDEX IF NOT EXISTS idx_activation_batches_subject
+			ON activation_batches(subject);`,
+
+		`CREATE INDEX IF NOT EXISTS idx_activation_codes_batch
+			ON activation_codes(batch_id);`,
+
+		`CREATE INDEX IF NOT EXISTS idx_activation_codes_state
+			ON activation_codes(state);`,
 
 		`CREATE INDEX IF NOT EXISTS idx_assignments_class_id
 			ON assignments(class_id);`,

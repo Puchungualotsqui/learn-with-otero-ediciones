@@ -143,6 +143,59 @@ type Subject struct {
 	Name string `json:"name"`
 }
 
+const (
+	ActivationStateValid   = "valid"
+	ActivationStateInvalid = "invalid"
+	ActivationStateUsed    = "used"
+)
+
+// ActivationBatch groups the one-time activation codes generated for a subject.
+type ActivationBatch struct {
+	ID        int    `json:"id"`
+	Name      string `json:"name"`
+	Subject   string `json:"subject"`
+	CreatedAt string `json:"created_at"`
+	Total     int    `json:"total"`
+	Valid     int    `json:"valid"`
+	Invalid   int    `json:"invalid"`
+	Used      int    `json:"used"`
+}
+
+// ActivationCode is a single one-time subject activation code.
+type ActivationCode struct {
+	ID         int    `json:"id"`
+	BatchID    int    `json:"batch_id"`
+	Code       string `json:"code"`
+	State      string `json:"state"`
+	Subject    string `json:"subject"`
+	UsedBy     string `json:"used_by"`
+	UsedByName string `json:"used_by_name"`
+	UsedSchool string `json:"used_school"`
+	UsedAt     string `json:"used_at"`
+}
+
+// StudentLabel returns the student's full name when available, otherwise the
+// stored username.
+func (c *ActivationCode) StudentLabel() string {
+	if c.UsedByName != "" {
+		return c.UsedByName
+	}
+	return c.UsedBy
+}
+
+func ActivationStateLabel(state string) string {
+	switch state {
+	case ActivationStateValid:
+		return "Válido"
+	case ActivationStateInvalid:
+		return "Inválido"
+	case ActivationStateUsed:
+		return "Usado"
+	default:
+		return state
+	}
+}
+
 type Class struct {
 	Id          int      `json:"id"`
 	Name        string   `json:"name"`

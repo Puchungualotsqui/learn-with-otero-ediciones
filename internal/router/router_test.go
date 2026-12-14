@@ -66,6 +66,16 @@ func createTestUser(t *testing.T, store *sqlite.Store, username, password, role,
 	}
 }
 
+func activateStudentSubject(t *testing.T, store *sqlite.Store, username, subject string) {
+	t.Helper()
+	if _, err := store.DB.Exec(`
+		INSERT OR IGNORE INTO student_subjects (username, subject, code_id, activated_at)
+		VALUES (?, ?, 0, ?)
+	`, username, subject, time.Now().UTC().Format(time.RFC3339)); err != nil {
+		t.Fatalf("activate student subject: %v", err)
+	}
+}
+
 type testMailer struct {
 	verificationCode  string
 	resetCode         string
@@ -320,6 +330,7 @@ func TestStudentCannotUpdateSubmissionAfterDeadline(t *testing.T) {
 	if err := store.AddUserToClass(class.Id, "student"); err != nil {
 		t.Fatal(err)
 	}
+	activateStudentSubject(t, store, "student", "literatura")
 	assignment, err := store.CreateAssignment(class.Id, "Past assignment", "", "01/01/2020")
 	if err != nil {
 		t.Fatal(err)
@@ -416,6 +427,7 @@ func TestStudentCannotGrade(t *testing.T) {
 	if err := store.AddUserToClass(class.Id, "student"); err != nil {
 		t.Fatal(err)
 	}
+	activateStudentSubject(t, store, "student", "literatura")
 	assignment, err := store.CreateAssignment(class.Id, "Past assignment", "", "01/01/2020")
 	if err != nil {
 		t.Fatal(err)
@@ -447,6 +459,7 @@ func TestAssetViewerNeverExposesStorageURL(t *testing.T) {
 	if err := store.AddUserToClass(class.Id, "student"); err != nil {
 		t.Fatal(err)
 	}
+	activateStudentSubject(t, store, "student", "literatura")
 
 	const storageURL = "https://b2.example.com/file/private-bucket/recursos/literatura/1primaria/abc/book.pdf?Authorization=secret"
 	if _, err := store.DB.Exec(`
@@ -484,6 +497,76 @@ func TestAssetViewerNeverExposesStorageURL(t *testing.T) {
 // TestHomeHidesResourcesTabWithoutVisibleAssets guards the rule that the
 // "Recursos" tab only appears for classes that actually have resources the user
 // can open.
+func TestStudentClassAccessRequiresSubjectActivation(t *testing.T) {
+	store, app := newTestApp(t)
+	token, _ := csrfTokenFrom(t, app)
+
+	createTestUser(t, store, "student", "student-pass", "student", "s@example.com")
+	class, err := store.CreateClass("Literature", "Test class", "1primaria", "literatura")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AddUserToClass(class.Id, "student"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.CreateAssignment(class.Id, "Visible only after activation", "", "01/01/2030"); err != nil {
+		t.Fatal(err)
+	}
+	session, err := store.GenerateSession("student")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	classPath := "/" + itoa(class.Id) + "/asignaciones"
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, requestWithSession(http.MethodGet, classPath, "", session, ""))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected activation popup 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "Activar materia") || !strings.Contains(body, "C\u00f3digo de activaci\u00f3n") {
+		t.Fatalf("class menu should show activation popup: %s", body)
+	}
+	if strings.Contains(body, "Visible only after activation") {
+		t.Fatal("class content leaked before subject activation")
+	}
+
+	batch, err := store.CreateActivationBatch("Lote", "literatura", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	codes, err := store.ListActivationCodesByBatch(batch.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	form := url.Values{
+		"code":    {codes[0].Code},
+		"subject": {"literatura"},
+		"next":    {classPath},
+	}.Encode()
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, requestWithSession(http.MethodPost, "/activate", form, session, token))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("activate returned %d: %s", rec.Code, rec.Body.String())
+	}
+	if got := rec.Header().Get("HX-Redirect"); got != classPath {
+		t.Fatalf("expected redirect to %q, got %q", classPath, got)
+	}
+	if ok, err := store.HasStudentSubject("student", "literatura"); err != nil || !ok {
+		t.Fatalf("subject not activated: ok=%v err=%v", ok, err)
+	}
+
+	rec = httptest.NewRecorder()
+	app.ServeHTTP(rec, requestWithSession(http.MethodGet, classPath, "", session, ""))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("activated class page returned %d: %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "Asignaciones") || strings.Contains(rec.Body.String(), "Activar materia") {
+		t.Fatalf("class page did not open after activation: %s", rec.Body.String())
+	}
+}
+
 func TestHomeHidesResourcesTabWithoutVisibleAssets(t *testing.T) {
 	store, app := newTestApp(t)
 
