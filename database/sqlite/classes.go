@@ -454,6 +454,83 @@ func (s *Store) GetClassesByIDs(classIDs []int) (map[int]*models.Class, error) {
 	return classes, nil
 }
 
+// EnsureSubjectFallbackClass creates (or reuses) a resources-only fallback class
+// for a student who activated a subject without an enrolled class. The class is
+// named "<subject>: <grade>" and is automatically shared/enrolled for students.
+func (s *Store) EnsureSubjectFallbackClass(username, subject, grade string) (*models.Class, error) {
+	subject = strings.TrimSpace(subject)
+	grade = strings.TrimSpace(grade)
+	if subject == "" || grade == "" {
+		return nil, fmt.Errorf("subject and grade are required")
+	}
+
+	// Reuse an existing fallback class for this subject/grade.
+	row := s.DB.QueryRow(`
+		SELECT id, name, student_name, description, grade, subject, school_id, paralelo, code
+		FROM classes
+		WHERE subject = ? AND grade = ? AND school_id = 0
+		LIMIT 1
+	`, subject, grade)
+	var c models.Class
+	if err := scanClass(row, &c); err == nil {
+		if err := s.AddUserToClass(c.Id, username); err != nil {
+			return nil, err
+		}
+		return s.GetClass(c.Id)
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	name := fmt.Sprintf("%s: %s", subject, models.GradeLabel(grade))
+	code, err := generateUniqueClassCode(tx)
+	if err != nil {
+		return nil, err
+	}
+
+	res, err := tx.Exec(`
+		INSERT INTO classes (
+			name, student_name, description, grade, subject, school_id, paralelo, code
+		)
+		VALUES (?, ?, '', ?, ?, 0, '', ?)
+	`, name, name, grade, subject, code)
+	if err != nil {
+		return nil, err
+	}
+
+	id, err := res.LastInsertId()
+	if err != nil {
+		return nil, err
+	}
+
+	if _, err := tx.Exec(`
+		INSERT OR IGNORE INTO class_users (class_id, username)
+		VALUES (?, ?)
+	`, id, username); err != nil {
+		return nil, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+
+	return &models.Class{
+		Id:          int(id),
+		Name:        name,
+		StudentName: name,
+		Description: "",
+		Grade:       grade,
+		Subject:     subject,
+		Code:        code,
+		Users:       []string{username},
+	}, nil
+}
+
 func (s *Store) GetClassesByUsername(username string) ([]*models.Class, error) {
 	rows, err := s.DB.Query(`
 		SELECT

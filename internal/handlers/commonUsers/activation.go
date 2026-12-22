@@ -77,6 +77,20 @@ func HandleSubjectActivate(store *sqlite.Store, w http.ResponseWriter, r *http.R
 		"subject", code.Subject,
 	)
 
+	// A student who activates a materia without an existing class still needs a
+	// way to reach the editorial resources. Create (or reuse) a lightweight
+	// fallback "class" containing only resources for the subject/grade.
+	grades := user.Grades
+	if len(grades) == 0 {
+		grades = []string{"1primaria"}
+	}
+	for _, grade := range grades {
+		if _, err := store.EnsureSubjectFallbackClass(user.Username, code.Subject, grade); err != nil {
+			telemetry.Error(r.Context(), "subject.fallback_class_failed", err,
+				"username", user.Username, "subject", code.Subject, "grade", grade)
+		}
+	}
+
 	if safeNextURL(nextURL) {
 		w.Header().Set("HX-Redirect", nextURL)
 		w.WriteHeader(http.StatusOK)
