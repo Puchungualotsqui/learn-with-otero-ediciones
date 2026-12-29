@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"frontend/database/models"
+	"slices"
 	"strings"
 	"time"
 )
@@ -18,6 +19,7 @@ var (
 	ErrActivationCodeInvalid      = errors.New("activation code invalid")
 	ErrActivationCodeUsed         = errors.New("activation code already used")
 	ErrActivationCodeWrongSubject = errors.New("activation code belongs to another subject")
+	ErrActivationCodeWrongGrade   = errors.New("activation code belongs to another grade")
 	ErrSubjectAlreadyActivated    = errors.New("subject already activated")
 )
 
@@ -64,14 +66,21 @@ func generateUniqueActivationCode(tx *sql.Tx) (string, error) {
 	return "", fmt.Errorf("could not generate a unique activation code")
 }
 
-func (s *Store) CreateActivationBatch(name, subject string, count int) (*models.ActivationBatch, error) {
+func (s *Store) CreateActivationBatch(name, subject, grade string, count int) (*models.ActivationBatch, error) {
 	name = strings.TrimSpace(name)
 	subject = strings.TrimSpace(subject)
+	grade = strings.TrimSpace(grade)
 	if name == "" {
 		return nil, fmt.Errorf("batch name is required")
 	}
 	if subject == "" {
 		return nil, fmt.Errorf("subject is required")
+	}
+	if grade == "" {
+		return nil, fmt.Errorf("grade is required")
+	}
+	if !slices.Contains(Grades, grade) {
+		return nil, fmt.Errorf("grade is invalid")
 	}
 	if count <= 0 || count > 1000 {
 		return nil, fmt.Errorf("invalid code count")
@@ -93,9 +102,9 @@ func (s *Store) CreateActivationBatch(name, subject string, count int) (*models.
 
 	createdAt := time.Now().UTC().Format(time.RFC3339)
 	res, err := tx.Exec(`
-		INSERT INTO activation_batches (name, subject, created_at)
-		VALUES (?, ?, ?)
-	`, name, subject, createdAt)
+		INSERT INTO activation_batches (name, subject, grade, created_at)
+		VALUES (?, ?, ?, ?)
+	`, name, subject, grade, createdAt)
 	if err != nil {
 		return nil, err
 	}
@@ -131,6 +140,7 @@ func (s *Store) CreateActivationBatch(name, subject string, count int) (*models.
 		ID:        int(batchID),
 		Name:      name,
 		Subject:   subject,
+		Grade:     grade,
 		CreatedAt: createdAt,
 		Total:     count,
 		Valid:     count,
@@ -143,6 +153,7 @@ func (s *Store) ListActivationBatches() ([]*models.ActivationBatch, error) {
 			b.id,
 			b.name,
 			b.subject,
+			b.grade,
 			b.created_at,
 			COUNT(c.id),
 			COALESCE(SUM(CASE WHEN c.state = 'valid' THEN 1 ELSE 0 END), 0),
@@ -165,6 +176,7 @@ func (s *Store) ListActivationBatches() ([]*models.ActivationBatch, error) {
 			&batch.ID,
 			&batch.Name,
 			&batch.Subject,
+			&batch.Grade,
 			&batch.CreatedAt,
 			&batch.Total,
 			&batch.Valid,
@@ -187,6 +199,7 @@ func (s *Store) GetActivationBatch(batchID int) (*models.ActivationBatch, error)
 			b.id,
 			b.name,
 			b.subject,
+			b.grade,
 			b.created_at,
 			COUNT(c.id),
 			COALESCE(SUM(CASE WHEN c.state = 'valid' THEN 1 ELSE 0 END), 0),
@@ -203,6 +216,7 @@ func (s *Store) GetActivationBatch(batchID int) (*models.ActivationBatch, error)
 		&batch.ID,
 		&batch.Name,
 		&batch.Subject,
+		&batch.Grade,
 		&batch.CreatedAt,
 		&batch.Total,
 		&batch.Valid,
@@ -438,7 +452,7 @@ func (s *Store) ListStudentSubjects(username string) (map[string]bool, error) {
 
 // ActivateSubject consumes a valid one-time code and records the subject as
 // activated for the student. Used codes can never become valid again.
-func (s *Store) ActivateSubject(username, rawCode, requiredSubject, usedSchool string) (*models.ActivationCode, error) {
+func (s *Store) ActivateSubject(username, rawCode, requiredSubject, usedSchool string, allowedGrades []string) (*models.ActivationCode, error) {
 	code := normalizeActivationCode(rawCode)
 	if code == "" {
 		return nil, ErrActivationCodeNotFound
@@ -452,13 +466,13 @@ func (s *Store) ActivateSubject(username, rawCode, requiredSubject, usedSchool s
 	defer tx.Rollback()
 
 	var codeID, batchID int
-	var state, subject string
+	var state, subject, grade string
 	if err := tx.QueryRow(`
-		SELECT c.id, c.batch_id, c.state, b.subject
+		SELECT c.id, c.batch_id, c.state, b.subject, b.grade
 		FROM activation_codes c
 		JOIN activation_batches b ON b.id = c.batch_id
 		WHERE c.code = ?
-	`, code).Scan(&codeID, &batchID, &state, &subject); err != nil {
+	`, code).Scan(&codeID, &batchID, &state, &subject, &grade); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrActivationCodeNotFound
 		}
@@ -477,6 +491,10 @@ func (s *Store) ActivateSubject(username, rawCode, requiredSubject, usedSchool s
 
 	if requiredSubject != "" && subject != requiredSubject {
 		return nil, ErrActivationCodeWrongSubject
+	}
+
+	if len(allowedGrades) > 0 && grade != "" && !slices.Contains(allowedGrades, grade) {
+		return nil, ErrActivationCodeWrongGrade
 	}
 
 	var alreadyActivated int

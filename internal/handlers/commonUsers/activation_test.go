@@ -13,7 +13,7 @@ func TestSubjectActivationHandlerFlow(t *testing.T) {
 	schools := testSchoolsByName(t, store)
 	otero := schools["Otero Ediciones"]
 
-	batch, err := store.CreateActivationBatch("Lote literatura", "literatura", 3)
+	batch, err := store.CreateActivationBatch("Lote literatura", "literatura", "1primaria", 3)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,7 +21,7 @@ func TestSubjectActivationHandlerFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	musicBatch, err := store.CreateActivationBatch("Lote musica", "musica", 1)
+	musicBatch, err := store.CreateActivationBatch("Lote musica", "musica", "1primaria", 1)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -51,7 +51,7 @@ func HandleSubjectActivate(store *sqlite.Store, w http.ResponseWriter, r *http.R
 		return
 	}
 
-	code, err := store.ActivateSubject(user.Username, rawCode, requiredSubject, user.SchoolNames())
+	code, err := store.ActivateSubject(user.Username, rawCode, requiredSubject, user.SchoolNames(), user.Grades)
 	if err != nil {
 		switch {
 		case errors.Is(err, sqlite.ErrActivationCodeNotFound):
@@ -62,6 +62,8 @@ func HandleSubjectActivate(store *sqlite.Store, w http.ResponseWriter, r *http.R
 			fail("El código de activación ya fue utilizado.")
 		case errors.Is(err, sqlite.ErrActivationCodeWrongSubject):
 			fail("El código de activación pertenece a otra materia.")
+		case errors.Is(err, sqlite.ErrActivationCodeWrongGrade):
+			fail("El código de activación pertenece a otro curso.")
 		case errors.Is(err, sqlite.ErrSubjectAlreadyActivated):
 			fail("Ya tienes activada esa materia.")
 		default:
@@ -80,15 +82,19 @@ func HandleSubjectActivate(store *sqlite.Store, w http.ResponseWriter, r *http.R
 	// A student who activates a materia without an existing class still needs a
 	// way to reach the editorial resources. Create (or reuse) a lightweight
 	// fallback "class" containing only resources for the subject/grade.
-	grades := user.Grades
-	if len(grades) == 0 {
-		grades = []string{"1primaria"}
+	grade := ""
+	if batch, err := store.GetActivationBatch(code.BatchID); err == nil {
+		grade = batch.Grade
 	}
-	for _, grade := range grades {
-		if _, err := store.EnsureSubjectFallbackClass(user.Username, code.Subject, grade); err != nil {
-			telemetry.Error(r.Context(), "subject.fallback_class_failed", err,
-				"username", user.Username, "subject", code.Subject, "grade", grade)
-		}
+	if grade == "" && len(user.Grades) > 0 {
+		grade = user.Grades[0]
+	}
+	if grade == "" {
+		grade = "1primaria"
+	}
+	if _, err := store.EnsureSubjectFallbackClass(user.Username, code.Subject, grade); err != nil {
+		telemetry.Error(r.Context(), "subject.fallback_class_failed", err,
+			"username", user.Username, "subject", code.Subject, "grade", grade)
 	}
 
 	if safeNextURL(nextURL) {

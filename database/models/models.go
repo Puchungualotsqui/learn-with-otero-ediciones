@@ -154,6 +154,7 @@ type ActivationBatch struct {
 	ID        int    `json:"id"`
 	Name      string `json:"name"`
 	Subject   string `json:"subject"`
+	Grade     string `json:"grade"`
 	CreatedAt string `json:"created_at"`
 	Total     int    `json:"total"`
 	Valid     int    `json:"valid"`

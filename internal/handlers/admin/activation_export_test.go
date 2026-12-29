@@ -13,7 +13,7 @@ import (
 func TestAdminActivationCodesExports(t *testing.T) {
 	store := newActivationAdminStore(t)
 
-	batch, err := store.CreateActivationBatch("Lote export", "literatura", 3)
+	batch, err := store.CreateActivationBatch("Lote export", "literatura", "1primaria", 3)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -32,7 +32,7 @@ func createActivationStudent(t *testing.T, store *Store, username string) *model
 func TestActivationBatchAndCodeLifecycle(t *testing.T) {
 	store := newTestStore(t)
 
-	batch, err := store.CreateActivationBatch("Lote literatura", "literatura", 3)
+	batch, err := store.CreateActivationBatch("Lote literatura", "literatura", "1primaria", 3)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestActivationBatchAndCodeLifecycle(t *testing.T) {
 		}
 	}
 
-	secondBatch, err := store.CreateActivationBatch("Lote musica", "musica", 2)
+	secondBatch, err := store.CreateActivationBatch("Lote musica", "musica", "1primaria", 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestActivationBatchAndCodeLifecycle(t *testing.T) {
 	}
 
 	student := createActivationStudent(t, store, "activestudent")
-	activated, err := store.ActivateSubject(student.Username, codes[0].Code, "literatura", student.SchoolNames())
+	activated, err := store.ActivateSubject(student.Username, codes[0].Code, "literatura", student.SchoolNames(), []string{"1primaria"})
 	if err != nil {
 		t.Fatalf("activate subject: %v", err)
 	}
@@ -108,7 +108,7 @@ func TestActivationBatchAndCodeLifecycle(t *testing.T) {
 		t.Fatalf("subject activation was not stored: ok=%v err=%v", ok, err)
 	}
 
-	if _, err := store.ActivateSubject(student.Username, codes[0].Code, "literatura", student.SchoolNames()); !errors.Is(err, ErrActivationCodeUsed) {
+	if _, err := store.ActivateSubject(student.Username, codes[0].Code, "literatura", student.SchoolNames(), []string{"1primaria"}); !errors.Is(err, ErrActivationCodeUsed) {
 		t.Fatalf("expected used code rejection, got %v", err)
 	}
 	if err := store.SetActivationCodeState(codes[0].ID, models.ActivationStateValid); !errors.Is(err, ErrActivationCodeUsed) {
@@ -119,7 +119,7 @@ func TestActivationBatchAndCodeLifecycle(t *testing.T) {
 	}
 
 	other := createActivationStudent(t, store, "otherstudent")
-	if _, err := store.ActivateSubject(other.Username, codes[0].Code, "literatura", other.SchoolNames()); !errors.Is(err, ErrActivationCodeUsed) {
+	if _, err := store.ActivateSubject(other.Username, codes[0].Code, "literatura", other.SchoolNames(), []string{"1primaria"}); !errors.Is(err, ErrActivationCodeUsed) {
 		t.Fatalf("expected used code rejection for another student, got %v", err)
 	}
 
@@ -133,7 +133,7 @@ func TestActivationBatchAndCodeLifecycle(t *testing.T) {
 	if updatedBatch.Used != 1 || updatedBatch.Invalid != 2 || updatedBatch.Valid != 0 {
 		t.Fatalf("batch invalidation affected the wrong counts: %+v", updatedBatch)
 	}
-	if _, err := store.ActivateSubject(other.Username, codes[1].Code, "literatura", other.SchoolNames()); !errors.Is(err, ErrActivationCodeInvalid) {
+	if _, err := store.ActivateSubject(other.Username, codes[1].Code, "literatura", other.SchoolNames(), []string{"1primaria"}); !errors.Is(err, ErrActivationCodeInvalid) {
 		t.Fatalf("invalid code should be rejected, got %v", err)
 	}
 
@@ -155,13 +155,13 @@ func TestActivationBatchAndCodeLifecycle(t *testing.T) {
 		t.Fatalf("used code changed state after batch reactivation: %+v", usedAgain)
 	}
 
-	if _, err := store.ActivateSubject(other.Username, secondCodes[0].Code, "literatura", other.SchoolNames()); !errors.Is(err, ErrActivationCodeWrongSubject) {
+	if _, err := store.ActivateSubject(other.Username, secondCodes[0].Code, "literatura", other.SchoolNames(), []string{"1primaria"}); !errors.Is(err, ErrActivationCodeWrongSubject) {
 		t.Fatalf("wrong subject code should be rejected, got %v", err)
 	}
-	if _, err := store.ActivateSubject(other.Username, codes[1].Code, "literatura", other.SchoolNames()); err != nil {
+	if _, err := store.ActivateSubject(other.Username, codes[1].Code, "literatura", other.SchoolNames(), []string{"1primaria"}); err != nil {
 		t.Fatalf("valid code failed: %v", err)
 	}
-	if _, err := store.ActivateSubject(other.Username, codes[2].Code, "literatura", other.SchoolNames()); !errors.Is(err, ErrSubjectAlreadyActivated) {
+	if _, err := store.ActivateSubject(other.Username, codes[2].Code, "literatura", other.SchoolNames(), []string{"1primaria"}); !errors.Is(err, ErrSubjectAlreadyActivated) {
 		t.Fatalf("already activated subject should be rejected, got %v", err)
 	}
 
@@ -176,16 +176,16 @@ func TestActivationBatchAndCodeLifecycle(t *testing.T) {
 
 func TestActivationBatchValidation(t *testing.T) {
 	store := newTestStore(t)
-	if _, err := store.CreateActivationBatch("", "literatura", 1); err == nil {
+	if _, err := store.CreateActivationBatch("", "literatura", "1primaria", 1); err == nil {
 		t.Fatal("empty batch name should fail")
 	}
-	if _, err := store.CreateActivationBatch("Lote", "no_existe", 1); err == nil {
+	if _, err := store.CreateActivationBatch("Lote", "no_existe", "1primaria", 1); err == nil {
 		t.Fatal("unknown subject should fail")
 	}
-	if _, err := store.CreateActivationBatch("Lote", "literatura", 0); err == nil {
+	if _, err := store.CreateActivationBatch("Lote", "literatura", "1primaria", 0); err == nil {
 		t.Fatal("zero code count should fail")
 	}
-	if _, err := store.CreateActivationBatch("Lote", "literatura", 1001); err == nil {
+	if _, err := store.CreateActivationBatch("Lote", "literatura", "1primaria", 1001); err == nil {
 		t.Fatal("excessive code count should fail")
 	}
 }

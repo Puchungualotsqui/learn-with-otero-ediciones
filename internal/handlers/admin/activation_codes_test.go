@@ -41,6 +41,7 @@ func TestAdminActivationCodesFlow(t *testing.T) {
 	}, url.Values{
 		"name":    {"Lote prueba"},
 		"subject": {"literatura"},
+		"grade":   {"1primaria"},
 		"count":   {"2"},
 	})
 	if rec.Code != http.StatusOK {
@@ -69,7 +70,7 @@ func TestAdminActivationCodesFlow(t *testing.T) {
 	// Invalid input renders the modal with an error instead of creating a batch.
 	rec = adminFormPost(t, func(w http.ResponseWriter, r *http.Request) {
 		HandleAdminSubjectCodesCreate(store, w, r)
-	}, url.Values{"name": {""}, "subject": {"literatura"}, "count": {"2"}})
+	}, url.Values{"name": {""}, "subject": {"literatura"}, "grade": {"1primaria"}, "count": {"2"}})
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Ingresa un nombre para el lote.") {
 		t.Fatalf("expected validation message: %s", rec.Body.String())
 	}

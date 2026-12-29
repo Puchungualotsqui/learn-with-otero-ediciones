@@ -275,6 +275,7 @@ func (s *Store) Migrate() error {
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			name TEXT NOT NULL,
 			subject TEXT NOT NULL,
+			grade TEXT NOT NULL DEFAULT '',
 			created_at TEXT NOT NULL DEFAULT '',
 			FOREIGN KEY (subject) REFERENCES subjects(name)
 		);`,
@@ -441,6 +442,10 @@ func (s *Store) Migrate() error {
 		return err
 	}
 
+	if err := s.ensureActivationBatchGradeColumn(); err != nil {
+		return err
+	}
+
 	// Passwords are no longer recoverable. Remove the legacy encrypted copies
 	// from upgraded databases; the application never reads this column again.
 	if _, err := s.DB.Exec(`UPDATE users SET password_not_hashed = '' WHERE password_not_hashed <> ''`); err != nil {
@@ -498,6 +503,10 @@ func (s *Store) ensureColumn(table, column, definition string) error {
 
 // ensureAssetHiddenColumn upgrades databases created before soft-delete
 // support. SQLite has no ADD COLUMN IF NOT EXISTS, so inspect the schema first.
+func (s *Store) ensureActivationBatchGradeColumn() error {
+	return s.ensureColumn("activation_batches", "grade", "TEXT NOT NULL DEFAULT ''")
+}
+
 func (s *Store) ensureAssetHiddenColumn() error {
 	return s.ensureColumn("assets", "hidden", "INTEGER NOT NULL DEFAULT 0")
 }

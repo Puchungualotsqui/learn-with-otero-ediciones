@@ -14,6 +14,7 @@ import (
 	"frontend/templates/components/admin/adminActivationBatchDetail"
 	"frontend/templates/components/admin/adminActivationBatches"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -56,7 +57,7 @@ func HandleAdminSubjectCodesNewModal(store *sqlite.Store, w http.ResponseWriter,
 		http.Error(w, "No se pudieron cargar las materias", http.StatusInternalServerError)
 		return
 	}
-	adminActivationBatches.ActivationBatchCreateModal(names, "", "", "", "").Render(r.Context(), w)
+	adminActivationBatches.ActivationBatchCreateModal(names, sqlite.Grades, "", "", "", "", "").Render(r.Context(), w)
 }
 
 func HandleAdminSubjectCodesCreate(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {
@@ -67,6 +68,7 @@ func HandleAdminSubjectCodesCreate(store *sqlite.Store, w http.ResponseWriter, r
 
 	name := strings.TrimSpace(r.FormValue("name"))
 	subject := strings.TrimSpace(r.FormValue("subject"))
+	grade := strings.TrimSpace(r.FormValue("grade"))
 	countRaw := strings.TrimSpace(r.FormValue("count"))
 
 	names, err := adminActivationSubjectNames(store)
@@ -77,7 +79,7 @@ func HandleAdminSubjectCodesCreate(store *sqlite.Store, w http.ResponseWriter, r
 	}
 
 	fail := func(message string) {
-		adminActivationBatches.ActivationBatchCreateModal(names, message, name, countRaw, subject).Render(r.Context(), w)
+		adminActivationBatches.ActivationBatchCreateModal(names, sqlite.Grades, message, name, countRaw, subject, grade).Render(r.Context(), w)
 	}
 
 	if name == "" {
@@ -96,6 +98,14 @@ func HandleAdminSubjectCodesCreate(store *sqlite.Store, w http.ResponseWriter, r
 		fail("La materia seleccionada no es válida.")
 		return
 	}
+	if grade == "" {
+		fail("Selecciona un curso.")
+		return
+	}
+	if !slices.Contains(sqlite.Grades, grade) {
+		fail("El curso seleccionado no es válido.")
+		return
+	}
 	count, err := strconv.Atoi(countRaw)
 	if err != nil || count <= 0 {
 		fail("Ingresa una cantidad válida de códigos.")
@@ -106,7 +116,7 @@ func HandleAdminSubjectCodesCreate(store *sqlite.Store, w http.ResponseWriter, r
 		return
 	}
 
-	batch, err := store.CreateActivationBatch(name, subject, count)
+	batch, err := store.CreateActivationBatch(name, subject, grade, count)
 	if err != nil {
 		telemetry.Error(r.Context(), "admin.activation_batch.create_failed", err,
 			"subject", subject, "count", count)

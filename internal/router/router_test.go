@@ -531,7 +531,7 @@ func TestStudentClassAccessRequiresSubjectActivation(t *testing.T) {
 		t.Fatal("class content leaked before subject activation")
 	}
 
-	batch, err := store.CreateActivationBatch("Lote", "literatura", 1)
+	batch, err := store.CreateActivationBatch("Lote", "literatura", "1primaria", 1)
 	if err != nil {
 		t.Fatal(err)
 	}
