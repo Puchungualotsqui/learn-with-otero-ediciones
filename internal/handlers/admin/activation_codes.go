@@ -277,7 +277,7 @@ func HandleAdminSubjectCodesBatchExportPDF(store *sqlite.Store, w http.ResponseW
 	for i, code := range codes {
 		codeValues[i] = code.Code
 	}
-	pdf, err := helper.RenderActivationCodesPDF(codeValues)
+	pdf, err := helper.RenderActivationCodesPDF(codeValues, batch.Subject, batch.Grade)
 	if err != nil {
 		telemetry.Error(r.Context(), "admin.activation_codes.export_pdf_failed", err, "batch_id", batch.ID)
 		http.Error(w, "No se pudo generar el PDF", http.StatusInternalServerError)
@@ -381,6 +381,66 @@ func HandleAdminSubjectCodesBatchReactivate(store *sqlite.Store, w http.Response
 		return
 	}
 	renderActivationBatchPanel(store, w, r, batchID)
+}
+
+func HandleAdminSubjectCodesBatchRename(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Invalid form", http.StatusBadRequest)
+		return
+	}
+	batchID, err := strconv.Atoi(strings.TrimSpace(r.FormValue("batch_id")))
+	if err != nil || batchID <= 0 {
+		http.Error(w, "Lote inválido", http.StatusBadRequest)
+		return
+	}
+	name := strings.TrimSpace(r.FormValue("name"))
+
+	batch, err := store.GetActivationBatch(batchID)
+	if err != nil {
+		if errors.Is(err, sqlite.ErrActivationBatchNotFound) {
+			http.Error(w, "Lote no encontrado", http.StatusNotFound)
+			return
+		}
+		telemetry.Error(r.Context(), "admin.activation_batch.lookup_failed", err, "batch_id", batchID)
+		http.Error(w, "No se pudo cargar el lote", http.StatusInternalServerError)
+		return
+	}
+
+	codes, err := store.ListActivationCodesByBatch(batchID)
+	if err != nil {
+		telemetry.Error(r.Context(), "admin.activation_codes.list_failed", err, "batch_id", batchID)
+		http.Error(w, "No se pudieron cargar los códigos", http.StatusInternalServerError)
+		return
+	}
+
+	if err := store.RenameActivationBatch(batchID, name); err != nil {
+		message := "No se pudo renombrar el lote."
+		if errors.Is(err, sqlite.ErrActivationBatchNameTaken) {
+			message = "Ya existe un lote con ese nombre."
+		} else if errors.Is(err, sqlite.ErrActivationBatchNotFound) {
+			http.Error(w, "Lote no encontrado", http.StatusNotFound)
+			return
+		}
+		telemetry.Error(r.Context(), "admin.activation_batch.rename_failed", err, "batch_id", batchID)
+		render.RenderWithLayout(w, r, adminActivationBatchDetail.ActivationBatchDetail(batch, codes), body.Home)
+		w.WriteHeader(http.StatusOK)
+		_ = message
+		return
+	}
+
+	updated, err := store.GetActivationBatch(batchID)
+	if err != nil {
+		telemetry.Error(r.Context(), "admin.activation_batch.lookup_failed", err, "batch_id", batchID)
+		http.Error(w, "No se pudo cargar el lote", http.StatusInternalServerError)
+		return
+	}
+	updatedCodes, err := store.ListActivationCodesByBatch(batchID)
+	if err != nil {
+		telemetry.Error(r.Context(), "admin.activation_codes.list_failed", err, "batch_id", batchID)
+		http.Error(w, "No se pudieron cargar los códigos", http.StatusInternalServerError)
+		return
+	}
+	render.RenderWithLayout(w, r, adminActivationBatchDetail.ActivationBatchDetail(updated, updatedCodes), body.Home)
 }
 
 func HandleAdminSubjectCodesToggle(store *sqlite.Store, w http.ResponseWriter, r *http.Request) {

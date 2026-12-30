@@ -32,7 +32,7 @@ func pdfEscapeText(value string) string {
 	).Replace(value)
 }
 
-func activationPDFPageStream(codes []string) string {
+func activationPDFPageStream(codes []string, subject, grade string) string {
 	var stream strings.Builder
 	stream.WriteString("q\n")
 	stream.WriteString("0.5 w\n")
@@ -42,6 +42,20 @@ func activationPDFPageStream(codes []string) string {
 
 	labelW := activationPDFLabelWidth()
 	labelH := activationPDFLabelHeight()
+
+	// Page-level corner label so the printed sheet identifies its materia/grade.
+	corner := subject
+	if grade != "" {
+		if corner != "" {
+			corner += " - "
+		}
+		corner += gradeLabel(grade)
+	}
+	if corner != "" {
+		fmt.Fprintf(&stream, "BT /F1 9 Tf %.2f %.2f Td (%s) Tj ET\n",
+			activationPDFMargin, activationPDFPageHeight-activationPDFMargin+2,
+			pdfEscapeText(corner))
+	}
 
 	for i, code := range codes {
 		col := i % activationPDFColumns
@@ -67,15 +81,78 @@ func activationPDFPageStream(codes []string) string {
 		textY := y + (labelH-fontSize)/2 + fontSize*0.22
 		fmt.Fprintf(&stream, "BT /F1 %.2f Tf %.2f %.2f Td (%s) Tj ET\n",
 			fontSize, textX, textY, pdfEscapeText(code))
+
+		// Very small materia/grade marker inside the code square.
+		if marker := codeMarker(subject, grade); marker != "" {
+			markerSize := 5.0
+			markerWidth := float64(len(marker)) * 0.6 * markerSize
+			markerX := x + labelW - markerWidth - 3
+			markerY := y + labelH - markerSize - 2
+			fmt.Fprintf(&stream, "BT /F1 %.2f Tf %.2f %.2f Td (%s) Tj ET\n",
+				markerSize, markerX, markerY, pdfEscapeText(marker))
+		}
 	}
 
 	stream.WriteString("Q\n")
 	return stream.String()
 }
 
+func gradeLabel(grade string) string {
+	switch grade {
+	case "1primaria":
+		return "1° de Primaria"
+	case "2primaria":
+		return "2° de Primaria"
+	case "3primaria":
+		return "3° de Primaria"
+	case "4primaria":
+		return "4° de Primaria"
+	case "5primaria":
+		return "5° de Primaria"
+	case "6primaria":
+		return "6° de Primaria"
+	case "1secundaria":
+		return "1° de Secundaria"
+	case "2secundaria":
+		return "2° de Secundaria"
+	case "3secundaria":
+		return "3° de Secundaria"
+	case "4secundaria":
+		return "4° de Secundaria"
+	case "5secundaria":
+		return "5° de Secundaria"
+	case "6secundaria":
+		return "6° de Secundaria"
+	default:
+		return grade
+	}
+}
+
+func codeMarker(subject, grade string) string {
+	marker := ""
+	if subject != "" {
+		marker = strings.ToUpper(string([]rune(subject)[0]))
+	}
+	num := ""
+	for _, r := range grade {
+		if r >= '0' && r <= '9' {
+			num += string(r)
+		} else {
+			break
+		}
+	}
+	marker += num
+	if strings.Contains(grade, "primaria") {
+		marker += "p"
+	} else if strings.Contains(grade, "secundaria") {
+		marker += "s"
+	}
+	return marker
+}
+
 // RenderActivationCodesPDF creates a printable A4 PDF with activation codes
 // arranged in a spaced grid so each code can be cut out easily.
-func RenderActivationCodesPDF(codes []string) ([]byte, error) {
+func RenderActivationCodesPDF(codes []string, subject, grade string) ([]byte, error) {
 	pageCapacity := activationPDFColumns * activationPDFRows
 	pageCount := 0
 	if len(codes) == 0 {
@@ -102,7 +179,7 @@ func RenderActivationCodesPDF(codes []string) ([]byte, error) {
 			pageCodes = codes[start:end]
 		}
 
-		stream := activationPDFPageStream(pageCodes)
+		stream := activationPDFPageStream(pageCodes, subject, grade)
 		contentObj := len(objects)
 		objects = append(objects, []byte(fmt.Sprintf("<< /Length %d >>\nstream\n%s\nendstream", len(stream), stream)))
 		kids = append(kids, fmt.Sprintf("%d 0 R", pageObj))

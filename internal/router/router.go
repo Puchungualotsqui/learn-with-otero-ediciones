@@ -163,6 +163,7 @@ func New(store *sqlite.Store, b2 *storage.B2Storage, opts Options) http.Handler 
 	protected.HandleFunc("GET /admin/subject/codes/batch/export/pdf", r.requireAdmin(r.handleAdminSubjectCodesBatchExportPDF))
 	protected.HandleFunc("POST /admin/subject/codes/batch/invalidate", r.requireAdmin(r.handleAdminSubjectCodesBatchInvalidate))
 	protected.HandleFunc("POST /admin/subject/codes/batch/reactivate", r.requireAdmin(r.handleAdminSubjectCodesBatchReactivate))
+	protected.HandleFunc("POST /admin/subject/codes/batch/rename", r.requireAdmin(r.handleAdminSubjectCodesBatchRename))
 	protected.HandleFunc("POST /admin/subject/codes/toggle", r.requireAdmin(r.handleAdminSubjectCodesToggle))
 
 	protected.HandleFunc("GET /admin/school/manage", r.requireAdmin(r.handleAdminSchoolManagerDefault))
@@ -548,6 +549,9 @@ func (r *Router) handleAdminSubjectCodesBatchInvalidate(w http.ResponseWriter, r
 }
 func (r *Router) handleAdminSubjectCodesBatchReactivate(w http.ResponseWriter, req *http.Request) {
 	admin.HandleAdminSubjectCodesBatchReactivate(r.store, w, req)
+}
+func (r *Router) handleAdminSubjectCodesBatchRename(w http.ResponseWriter, req *http.Request) {
+	admin.HandleAdminSubjectCodesBatchRename(r.store, w, req)
 }
 func (r *Router) handleAdminSubjectCodesToggle(w http.ResponseWriter, req *http.Request) {
 	admin.HandleAdminSubjectCodesToggle(r.store, w, req)

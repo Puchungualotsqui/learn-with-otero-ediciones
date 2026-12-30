@@ -20,6 +20,7 @@ var (
 	ErrActivationCodeUsed         = errors.New("activation code already used")
 	ErrActivationCodeWrongSubject = errors.New("activation code belongs to another subject")
 	ErrActivationCodeWrongGrade   = errors.New("activation code belongs to another grade")
+	ErrActivationBatchNameTaken   = errors.New("activation batch name already exists")
 	ErrSubjectAlreadyActivated    = errors.New("subject already activated")
 )
 
@@ -543,4 +544,47 @@ func (s *Store) ActivateSubject(username, rawCode, requiredSubject, usedSchool s
 		UsedSchool: usedSchool,
 		UsedAt:     usedAt,
 	}, nil
+}
+
+// RenameActivationBatch changes the display name of a batch, rejecting
+// duplicates (case-insensitive) among all batches.
+func (s *Store) RenameActivationBatch(batchID int, name string) error {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return fmt.Errorf("batch name is required")
+	}
+	if len([]rune(name)) > 100 {
+		return fmt.Errorf("batch name is too long")
+	}
+
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	var exists int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM activation_batches WHERE id = ?`, batchID).Scan(&exists); err != nil {
+		return err
+	}
+	if exists == 0 {
+		return ErrActivationBatchNotFound
+	}
+
+	var duplicate int
+	if err := tx.QueryRow(`
+		SELECT COUNT(*)
+		FROM activation_batches
+		WHERE id <> ? AND LOWER(name) = LOWER(?)
+	`, batchID, name).Scan(&duplicate); err != nil {
+		return err
+	}
+	if duplicate > 0 {
+		return ErrActivationBatchNameTaken
+	}
+
+	if _, err := tx.Exec(`UPDATE activation_batches SET name = ? WHERE id = ?`, name, batchID); err != nil {
+		return err
+	}
+	return tx.Commit()
 }

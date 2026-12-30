@@ -7,7 +7,7 @@ import (
 )
 
 func TestRenderActivationCodesPDF(t *testing.T) {
-	pdf, err := RenderActivationCodesPDF([]string{"ABCDEFGHJKLM", "23456789ABCD"})
+	pdf, err := RenderActivationCodesPDF([]string{"ABCDEFGHJKLM", "23456789ABCD"}, "literatura", "1primaria")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +26,7 @@ func TestRenderActivationCodesPDF(t *testing.T) {
 	for i := range many {
 		many[i] = fmt.Sprintf("CODE%08d", i)
 	}
-	pdf, err = RenderActivationCodesPDF(many)
+	pdf, err = RenderActivationCodesPDF(many, "literatura", "1primaria")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestRenderActivationCodesPDF(t *testing.T) {
 		t.Fatal("last code missing from multi-page PDF")
 	}
 
-	empty, err := RenderActivationCodesPDF(nil)
+	empty, err := RenderActivationCodesPDF(nil, "literatura", "1primaria")
 	if err != nil {
 		t.Fatal(err)
 	}
