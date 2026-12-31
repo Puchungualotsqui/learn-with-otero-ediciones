@@ -39,6 +39,7 @@ templ ActivationBatchesPanel(batches []*models.ActivationBatch) {
 						<tr class="bg-gray-100 text-sm text-gray-700">
 							<th>Lote</th>
 							<th>Materia</th>
+							<th>Curso</th>
 							<th class="text-center">Códigos</th>
 							<th class="text-center">Válidos</th>
 							<th class="text-center">Usados</th>
@@ -59,6 +60,7 @@ templ ActivationBatchesPanel(batches []*models.ActivationBatch) {
 									>{ batch.Name }</button>
 								</td>
 								<td>{ batch.Subject }</td>
+								<td>{ models.GradeLabel(batch.Grade) }</td>
 								<td class="text-center">{ batch.Total }</td>
 								<td class="text-center text-green-700">{ batch.Valid }</td>
 								<td class="text-center">{ batch.Used }</td>
